@@ -78,7 +78,7 @@ const getTargetElements = (selector: StyleSelector, inst: any, win: Window, root
   const hostSet = SwcUtils.getHelperAndHostSet(inst);
 
   const applyRoot = (t: any) => {
-    if (!t || !(t instanceof win.HTMLElement)) return;
+    if (!t || !(t instanceof win.HTMLElement || t instanceof win.SVGElement)) return; // SVG 요소도 classList·style 이 있다
     targetEls.push(t);
   };
 

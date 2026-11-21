@@ -259,3 +259,20 @@ test('assigning null / undefined / [] removes the matched elements; other values
   assert.ok(sr.querySelector('.keep'));
   destroy();
 });
+
+test('@query finds SVG elements inside an inline <svg> (SVGElement is an Element, not an HTMLElement)', async () => {
+  const { w, destroy } = await createWindow();
+  const tag = uniqueTag('q-svg');
+  @elementDefine(tag, { window: w })
+  class El extends w.HTMLElement {
+    @query('#stage') stage?: SVGSVGElement;
+    @query('#dot') dot?: SVGCircleElement;
+    @queryAll('circle') dots?: SVGCircleElement[];
+    @onConnectedBodyShadow render() { return '<svg id="stage"><circle id="dot" r="1"/><circle r="2"/></svg>'; }
+  }
+  const el = await mount<any>(w, tag);
+  assert.strictEqual(el.stage?.id, 'stage');
+  assert.strictEqual(el.dot?.id, 'dot');
+  assert.strictEqual(el.dots?.length, 2);
+  destroy();
+});

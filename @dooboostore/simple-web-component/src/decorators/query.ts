@@ -44,9 +44,10 @@ export const resolveQueryElements = (
 
   if (typeof selector === 'function') {
     const result = (selector as any)(inst, hostSet);
-    if (result instanceof win.NodeList) all = Array.from(result as NodeList).filter(e => e instanceof win.HTMLElement) as HTMLElement[];
-    else if (Array.isArray(result)) all = (result as any[]).filter(e => e instanceof win.HTMLElement) as HTMLElement[];
-    else if (result instanceof win.HTMLElement) all = [result as HTMLElement];
+    // SVG 요소도 Element 다 (SVGElement 는 HTMLElement 가 아니라 예전엔 빠졌다)
+    if (result instanceof win.NodeList) all = Array.from(result as NodeList).filter(e => e instanceof win.Element) as HTMLElement[];
+    else if (Array.isArray(result)) all = (result as any[]).filter(e => e instanceof win.Element) as HTMLElement[];
+    else if (result instanceof win.Element) all = [result as HTMLElement];
   } else if (typeof selector === 'string') {
     const r = (options as any)?.root || 'auto';
     if (selector === '$this') all = [inst as HTMLElement];
@@ -67,7 +68,7 @@ export const resolveQueryElements = (
       else if (r === 'all') { scopes.push(inst); if (inst.shadowRoot) scopes.push(inst.shadowRoot); }
       for (const scope of scopes) {
         const found = scope?.querySelectorAll?.(selector) as NodeListOf<HTMLElement> | undefined;
-        if (found?.length) all.push(...Array.from(found).filter(e => e instanceof win.HTMLElement));
+        if (found?.length) all.push(...Array.from(found).filter(e => e instanceof win.Element));
       }
     }
   }
