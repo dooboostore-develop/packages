@@ -15,7 +15,12 @@ export type RouteData = {
   router: Router;
 }
 
-export type RouterConfig<T = any> = { rootObject?: T, window: Window, firstUrl?: string };
+/**
+ * scrollRestoration: 뒤로/앞으로 가기에서 그 history entry 에서 보던 스크롤 위치로 되돌린다 (기본 꺼짐).
+ * 내용이 늦게 오는 페이지(fetch 후 렌더)도 문서가 그만큼 길어질 때까지 timeoutMs(기본 3000) 동안 기다렸다 되돌린다.
+ * 링크 이동(go/push)은 지금처럼 맨 위로 간다. PathRouter / HashRouter 용 (history.pushState 를 쓰는 라우터).
+ */
+export type RouterConfig<T = any> = { rootObject?: T, window: Window, firstUrl?: string, scrollRestoration?: boolean | { timeoutMs?: number } };
 export type ChangeStateResult = { data?: any }
 export type RouteAction = string | { path?: string, searchParams?: ToURLSearchParamsParams };
 export type ChangeStateConfig = { noEventAndPublish?: boolean };
@@ -28,14 +33,23 @@ export type LeaveGuard = (to: RouteData, from: RouteData) => boolean | void | Pr
 
 // popstate 이벤트 무시를 위한 마커
 const ROUTER_NO_EVENT_MARKER = '__ROUTER_NO_EVENT__';
+// scrollRestoration: history.state 에 넣는 entry 키, 위치를 남기는 sessionStorage 키
+const ROUTER_SCROLL_KEY = '__ROUTER_SCROLL_KEY__';
+const ROUTER_SCROLL_STORAGE = '__ROUTER_SCROLL_POSITIONS__';
+const ROUTER_SCROLL_CANCEL_EVENTS = ['wheel', 'touchstart', 'keydown', 'mousedown'];
 
 export abstract class Router<T = any> {
   private behaviorSubject: BehaviorSubject<RouterEventType>;
   private _config: RouterConfig<T>;
   private leaveGuards = new Set<LeaveGuard>();
+  // scrollRestoration 이 켜졌을 때만 만들어진다: entry 키 → scrollY
+  private scrollPositions?: Map<string, number>;
+  private scrollKey?: string;
+  private scrollRestoreCancel?: () => void;
 
   constructor(config: RouterConfig<any>) {
     this._config = config;
+    this.initScrollRestoration();
 
     let routeData: RouterEventType;
     if (config?.firstUrl) {
@@ -57,16 +71,24 @@ export abstract class Router<T = any> {
     }
     this.config.window.addEventListener('popstate', (event: PopStateEvent) => {
       // console.log('----->', event.state)
+      this.saveScroll(); // 떠나는 entry 의 위치 (manual 이라 브라우저는 아직 스크롤 안 했다)
       // noEventAndPublish 마커가 있으면 이벤트 발행하지 않음
       // if (event.state && event.state[ROUTER_NO_EVENT_MARKER]) {
       // } else {
-        const publish = () => this.behaviorSubject.next({...this.getRouteData(), triggerPoint: 'end'});
+        const publish = () => {
+          this.behaviorSubject.next({...this.getRouteData(), triggerPoint: 'end'});
+          this.restoreScroll();
+        };
         if (!this.leaveGuards.size) return publish();
         // 뒤로/앞으로 가기는 history 가 이미 바뀐 뒤라, 가드가 막으면 이전 url 로 되돌린다 (end 발행 안 함)
         const from = this.value;
         void this.canLeave(this.getRouteData(), from).then(ok => {
           if (ok) publish();
-          else this.config.window.history?.pushState(from.data ?? null, '', from.url);
+          else {
+            this.config.window.history?.pushState(from.data ?? null, '', from.url);
+            this.syncScrollKey();
+            this.saveScroll();
+          }
         });
       // }
     })
@@ -200,7 +222,7 @@ export abstract class Router<T = any> {
 
   pushState(data: any, title: string | undefined, path: string, config?: ChangeStateConfig): ChangeStateResult {
     // noEventAndPublish가 true이면 마커 추가
-    const stateData = config?.noEventAndPublish 
+    let stateData = config?.noEventAndPublish 
       ? { ...data, [ROUTER_NO_EVENT_MARKER]: true }
       : data;
     
@@ -208,6 +230,8 @@ export abstract class Router<T = any> {
       this.behaviorSubject.next({...this.getRouteData({pathOrUrl: path}), triggerPoint: 'start'});
     }
     
+    this.saveScroll();
+    stateData = this.withScrollKey(stateData, this.newScrollKey());
     this.config.window.history?.pushState(stateData, title ?? '', path);
     
     if (!config?.noEventAndPublish) {
@@ -220,7 +244,7 @@ export abstract class Router<T = any> {
   replaceState(data: any, title: string | undefined, path: string, config?: ChangeStateConfig): ChangeStateResult {
     // console.log('-re?->', data, title, path, config);
     // noEventAndPublish가 true이면 마커 추가
-    const stateData = config?.noEventAndPublish 
+    let stateData = config?.noEventAndPublish 
       ? { ...data, [ROUTER_NO_EVENT_MARKER]: true }
       : data;
     
@@ -228,6 +252,8 @@ export abstract class Router<T = any> {
       this.behaviorSubject.next({...this.getRouteData({pathOrUrl: path}), triggerPoint: 'start'});
     }
     
+    // 같은 entry 를 바꾸는 것이니 키도 그대로
+    stateData = this.withScrollKey(stateData, this.scrollKey ?? this.newScrollKey());
     this.config.window.history?.replaceState(stateData, title ?? '', path);
     
     if (!config?.noEventAndPublish) {
@@ -238,7 +264,97 @@ export abstract class Router<T = any> {
   }
 
   getData(): any {
-    return this.config.window.history?.state;
+    const state = this.config.window.history?.state;
+    // scrollRestoration 키는 라우터 내부용이라 호출자에게는 안 보인다 (키만 있던 state 는 원래대로 null)
+    if (state && typeof state === 'object' && ROUTER_SCROLL_KEY in state) {
+      const {[ROUTER_SCROLL_KEY]: _, ...rest} = state;
+      return Object.keys(rest).length ? rest : null;
+    }
+    return state;
+  }
+
+  // ---- scrollRestoration (config.scrollRestoration 이 꺼져 있으면 아래는 전부 아무것도 안 한다) ----
+
+  private initScrollRestoration() {
+    const w = this._config?.window;
+    if (!this._config?.scrollRestoration || !w?.history || typeof w.addEventListener !== 'function') return;
+    // 브라우저가 뒤로/앞으로에서 먼저 스크롤하지 않게 (그때는 새 화면이 아직 짧을 수 있다) — restoreScroll 이 한다
+    try { w.history.scrollRestoration = 'manual'; } catch (e) {}
+    this.scrollPositions = new Map();
+    try {
+      // 새로고침해도 이전 entry 들의 위치가 남게
+      const saved = JSON.parse(w.sessionStorage?.getItem(ROUTER_SCROLL_STORAGE) ?? '[]');
+      if (Array.isArray(saved)) this.scrollPositions = new Map(saved);
+    } catch (e) {}
+    this.syncScrollKey(); // 처음 entry 에도 키
+    w.addEventListener('pagehide', () => {
+      this.saveScroll();
+      try { w.sessionStorage?.setItem(ROUTER_SCROLL_STORAGE, JSON.stringify([...this.scrollPositions!])); } catch (e) {}
+    });
+  }
+
+  private newScrollKey() {
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  /** 호출자의 state 에 키를 합친다. 객체(또는 비어있는) state 만 — 원시값·배열은 그대로 둔다 (그 entry 는 복원 안 함) */
+  private withScrollKey(data: any, key: string): any {
+    if (!this.scrollPositions) return data;
+    if (data == null || (typeof data === 'object' && !Array.isArray(data))) {
+      this.scrollKey = key;
+      return {...data, [ROUTER_SCROLL_KEY]: key};
+    }
+    this.scrollKey = undefined;
+    return data;
+  }
+
+  /** 현재 entry 의 키를 읽는다. 키가 없는 entry (처음 페이지, 라우터 밖에서 push 된 것) 는 state 를 지키며 키를 붙인다 */
+  private syncScrollKey() {
+    if (!this.scrollPositions) return;
+    const history = this._config.window.history;
+    const state = history.state;
+    if (state && typeof state === 'object' && state[ROUTER_SCROLL_KEY]) {
+      this.scrollKey = state[ROUTER_SCROLL_KEY];
+      return;
+    }
+    const tagged = this.withScrollKey(state, this.newScrollKey());
+    if (tagged !== state) {
+      try { history.replaceState(tagged, ''); } catch (e) { this.scrollKey = undefined; }
+    }
+  }
+
+  private saveScroll() {
+    this.scrollRestoreCancel?.();
+    if (this.scrollPositions && this.scrollKey) this.scrollPositions.set(this.scrollKey, this._config.window.scrollY ?? 0);
+  }
+
+  /** popstate 뒤: 그 entry 의 위치로. 문서가 그만큼 길어질 때까지 (늦게 오는 내용) timeoutMs 까지 매 프레임 기다린다. 사용자가 손대면 그만 */
+  private restoreScroll() {
+    if (!this.scrollPositions) return;
+    this.syncScrollKey();
+    const w = this._config.window;
+    const target = (this.scrollKey && this.scrollPositions.get(this.scrollKey)) || 0;
+    const option = this._config.scrollRestoration;
+    const timeoutMs = (typeof option === 'object' ? option.timeoutMs : undefined) ?? 3000;
+    const started = Date.now();
+    let frame: any;
+    const cancel = () => {
+      if (frame !== undefined) w.cancelAnimationFrame?.(frame);
+      ROUTER_SCROLL_CANCEL_EVENTS.forEach(it => w.removeEventListener(it, cancel));
+      if (this.scrollRestoreCancel === cancel) this.scrollRestoreCancel = undefined;
+    };
+    const step = () => {
+      const max = w.document.documentElement.scrollHeight - w.innerHeight;
+      if (max >= target || Date.now() - started > timeoutMs) {
+        w.scrollTo(0, Math.min(target, Math.max(0, max)));
+        cancel();
+      } else {
+        frame = w.requestAnimationFrame(step);
+      }
+    };
+    ROUTER_SCROLL_CANCEL_EVENTS.forEach(it => w.addEventListener(it, cancel, {passive: true}));
+    this.scrollRestoreCancel = cancel;
+    frame = w.requestAnimationFrame(step);
   }
 
   getPathData(urlExpression: string, currentUrl = this.getPathName()): any {

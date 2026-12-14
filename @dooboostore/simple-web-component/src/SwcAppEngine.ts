@@ -1,5 +1,5 @@
 import { SimpleApplication } from '@dooboostore/simple-boot';
-import { HashRouter, PathRouter, Router, RouterEventType } from '@dooboostore/core-web';
+import { HashRouter, PathRouter, Router, RouterConfig, RouterEventType } from '@dooboostore/core-web';
 import { ElementRouter } from './router/ElementRouter';
 import { SimOption } from '@dooboostore/simple-boot';
 import { ConstructorType, OptionalType, Subscription } from '@dooboostore/core';
@@ -13,6 +13,7 @@ export type SwcConfigType = {
   otherInstanceSim?: Map<ConstructorType<any> | Function | SimConfig | symbol, any>;
   path?: string;
   window: Window;
+  scrollRestoration?: RouterConfig['scrollRestoration']; // path / hash 라우터: 뒤로·앞으로 가기에서 스크롤 위치 복원 (core-web Router 옵션 그대로)
   onEngineStarted?: (sp: SimpleApplication, app: SwcAppInterface) => Promise<void> | void;
   onConnectedChildAfter?: (swcEl: HTMLElement) => void;
   onConnectedChildBefore?: (swcEl: HTMLElement) => void;
@@ -52,9 +53,9 @@ export class SwcAppEngine {
 
       // Router Selection
       if (this._config.routeType === 'path') {
-        this.router = new PathRouter({ window: this._config.window, firstUrl: this._config.path });
+        this.router = new PathRouter({ window: this._config.window, firstUrl: this._config.path, scrollRestoration: this._config.scrollRestoration });
       } else if (this._config.routeType === 'hash') {
-        this.router = new HashRouter({ window: this._config.window, firstUrl: this._config.path });
+        this.router = new HashRouter({ window: this._config.window, firstUrl: this._config.path, scrollRestoration: this._config.scrollRestoration });
       } else if (this._config.routeType === 'element') {
         this.router = new ElementRouter({ window: this._config.window, firstUrl: this._config.path });
       }
