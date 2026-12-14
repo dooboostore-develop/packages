@@ -338,19 +338,25 @@ export abstract class Router<T = any> {
     const timeoutMs = (typeof option === 'object' ? option.timeoutMs : undefined) ?? 3000;
     const started = Date.now();
     let frame: any;
+    let lastHeight = -1;
+    let stableFrames = 0;
     const cancel = () => {
       if (frame !== undefined) w.cancelAnimationFrame?.(frame);
       ROUTER_SCROLL_CANCEL_EVENTS.forEach(it => w.removeEventListener(it, cancel));
       if (this.scrollRestoreCancel === cancel) this.scrollRestoreCancel = undefined;
     };
     const step = () => {
-      const max = w.document.documentElement.scrollHeight - w.innerHeight;
-      if (max >= target || Date.now() - started > timeoutMs) {
-        w.scrollTo(0, Math.min(target, Math.max(0, max)));
-        cancel();
-      } else {
-        frame = w.requestAnimationFrame(step);
+      const height = w.document.documentElement.scrollHeight;
+      const max = height - w.innerHeight;
+      const timeout = Date.now() - started > timeoutMs;
+      if (max >= target || timeout) {
+        if (Math.abs((w.scrollY ?? 0) - target) >= 1) w.scrollTo(0, Math.min(target, Math.max(0, max)));
+        // 막 그려진 화면은 높이가 몇 프레임 더 바뀔 수 있다 (스크롤 앵커링으로 밀린다) — 높이가 10 프레임 그대로일 때까지 다시 맞춘다
+        stableFrames = height === lastHeight ? stableFrames + 1 : 0;
+        if (timeout || stableFrames >= 10) return cancel();
       }
+      lastHeight = height;
+      frame = w.requestAnimationFrame(step);
     };
     ROUTER_SCROLL_CANCEL_EVENTS.forEach(it => w.addEventListener(it, cancel, {passive: true}));
     this.scrollRestoreCancel = cancel;
