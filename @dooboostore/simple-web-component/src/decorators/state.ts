@@ -11,7 +11,9 @@ export const STATE_METADATA_KEY = Symbol.for('simple-web-component:state');
 
 // export function state(target: SpecialSelector): PropertyDecorator;
 // export function state(): PropertyDecorator;
+/** @deprecated Will be removed. Keep the value in a plain field and call a decorated method (`@innerText`, `@replaceChildren`, `@updateClass`, `@attribute`, `@property`) when it changes. */
 export function state(target: Object, propertyKey: string | symbol): void;
+/** @deprecated Will be removed. Keep the value in a plain field and call a decorated method (`@innerText`, `@replaceChildren`, `@updateClass`, `@attribute`, `@property`) when it changes. */
 export function state(name: string): PropertyDecorator;
 /**
  * Forms (빈 괄호 @state() 는 타입 에러):

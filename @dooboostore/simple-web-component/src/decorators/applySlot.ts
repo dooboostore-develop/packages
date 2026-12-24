@@ -86,9 +86,7 @@ const applyToDom = (host: HTMLElement, swcId: string, id: string, pos: ApplySlot
   }
 }
 
-/**
- * @applyNode decorator to surgically add/replace nodes to a target element.
- */
+/** @deprecated Will be removed. Use `@applyNode(selector, { position })`. */
 export function applySlot(targetId: string, opt: OptionalType<ApplySlotOptions, 'position'>): MethodDecorator {
   return (targetObj: Object, propertyKey: string | symbol, descriptor: TypedPropertyDescriptor<any>) => {
 
@@ -176,42 +174,52 @@ export function applySlot(targetId: string, opt: OptionalType<ApplySlotOptions, 
   };
 }
 
+/** @deprecated Will be removed. Use `@clearChildrenNode(selector)`. */
 export function clearSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'clear'});
 }
 
+/** @deprecated Will be removed. Use `@insertAfterBegin(selector)`. */
 export function prependHtmlSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'prependHtml'});
 }
 
+/** @deprecated Will be removed. Use `@insertAfterBegin(selector)`. */
 export function prependSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'prepend'});
 }
 
+/** @deprecated Will be removed. Use `@insertAfterBegin(selector)` returning a text node. */
 export function prependTextSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'prependText'});
 }
 
+/** @deprecated Will be removed. Use `@insertBeforeEnd(selector)`. */
 export function appendHtmlSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'appendHtml'});
 }
 
+/** @deprecated Will be removed. Use `@insertBeforeEnd(selector)` returning a text node. */
 export function appendTextSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'appendText'});
 }
 
+/** @deprecated Will be removed. Use `@insertBeforeEnd(selector)`. */
 export function appendSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'append'});
 }
 
+/** @deprecated Will be removed. Use `@innerHtml(selector)`. */
 export function replaceChildrenHtmlSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'replaceChildrenHtml'});
 }
 
+/** @deprecated Will be removed. Use `@replaceChildren(selector)`. */
 export function replaceChildrenSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'replaceChildren'});
 }
 
+/** @deprecated Will be removed. Use `@innerText(selector)`. */
 export function replaceChildrenTextSlot(targetId: string): MethodDecorator {
   return applySlot(targetId, {position: 'replaceChildrenText'});
 }

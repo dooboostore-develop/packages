@@ -21,8 +21,8 @@ export default (w: Window) => {
     render() {
       return `
         <demo-clock></demo-clock>                       ← tag completion · hover · go to definition
-        <!--[[ items ]]-->                              ← @appendHtmlSlot('items') completes / jumps here
-        <span>@user.name@</span>                        ← @state / members: completion · hover · definition
+        <!--[[ items ]]-->                              ← @appendHtmlSlot('items') (deprecated) completes / jumps here
+        <span>@user.name@</span>                        ← @state (deprecated) / members: completion · hover · definition
         <button swc-on-click="$host.tt(4)">             ← $host = DemoClick: completion · definition · parameter hints
                                                           type error: 4 is not a string
         <input swc-on-input="this.value.trim()">        ← this = HTMLInputElement
@@ -38,10 +38,10 @@ export default (w: Window) => {
 |---|---|
 | `<…` | tags from every `@elementDefine` in the workspace (literal or `const tag = '…'` factory pattern). Customized built-ins (`extends: 'button'`) complete in `is="…"` |
 | inside a tag | that element's attributes (`@attribute`, `@changedAttribute`, `observedAttributes`), `a::` `p::` `e::<event>`, `swc-on-*` |
-| `@x@` | `@state` names and members of the component |
+| `@x@` | `@state` (deprecated) names and members of the component |
 | `swc-on-*="…"`, `{{= … }}` | `$host` `$appHost` `$w` `$d` `$q` `$qa` `$qi` `$el` … (`$event` `$data` `$detail` in event scripts) |
 | after `.` | members by real type — `$host.` is the component itself, `$appHost.` is `SwcAppInterface`, `@user.` is the state's type |
-| `@appendHtmlSlot('…')` … | slot ids from `<!--[[ id ]]-->` in the same component |
+| `@appendHtmlSlot('…')` … (deprecated) | slot ids from `<!--[[ id ]]-->` in the same component |
 | hover · go to definition · parameter hints | tags → class, `@x@` / `$host.x` → member, slot → `<!--[[ id ]]-->`, calls in scripts |
 | errors | type errors in `swc-on-*` / `{{= }}` / `@x@`, the same tag defined twice in one package |
 | coloring | `@x@`, `a::` `e::` `p::`, `swc-on-*` (value as JS), `{{= }}`, `<!--[[ ]]-->`, `<!--[html/text ]-->` — VS Code extension only |

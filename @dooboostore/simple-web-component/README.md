@@ -86,7 +86,21 @@ renderNode() {
   return this.buildNode(); // Node, Node[] or HTML string
 }
 ```
-### 3.5 **Slot Management with @applySlot**
+### 3.5 **Slot Management with @applySlot** (deprecated)
+
+> **⚠️ Deprecated — do not use in new code.** `@applySlot`, its shorthands (`@appendHtmlSlot`, `@replaceChildrenTextSlot`, `@clearSlot`, …) and the `<!--[[ id ]]-->` placeholder will be removed. Put a normal element there and target it with a selector:
+>
+> | Instead of | Use |
+> |---|---|
+> | `@replaceChildrenHtmlSlot('main')` | `@innerHtml('.main')` |
+> | `@replaceChildrenTextSlot('main')` | `@innerText('.main')` |
+> | `@replaceChildrenSlot('main')` | `@replaceChildren('.main')` |
+> | `@appendHtmlSlot('main')` / `@appendSlot` | `@insertBeforeEnd('.main')` |
+> | `@prependHtmlSlot('main')` / `@prependSlot` | `@insertAfterBegin('.main')` |
+> | `@appendTextSlot` / `@prependTextSlot` | the same two, returning `document.createTextNode(text)` |
+> | `@clearSlot('main')` | `@clearChildrenNode('.main')` |
+
+The rest of this section is kept for existing code.
 
 Manage dynamic content insertion into named slots using slot decorators. Slots are placeholders in templates that can be updated dynamically.
 
@@ -167,7 +181,26 @@ export type ApplySlotPosition =
 ```
 
 
-### 3.6 **State Management with @state**
+### 3.6 **State Management with @state** (deprecated)
+
+> **⚠️ Deprecated — do not use in new code.** `@state` will be removed. Keep the value in a plain field and call a decorated method when it changes:
+>
+> ```typescript
+> count = 0;
+>
+> @event('button', 'click')
+> increment() { this.count++; this.showCount(); }
+>
+> @innerText('.count')
+> showCount() { return String(this.count); }
+>
+> @onConnectedBodyLight
+> render() { return `<span class="count">${this.count}</span><button>Increment</button>`; }
+> ```
+>
+> Lists: `@replaceChildren('ul')`. Classes: `@updateClass('.row')`. Attributes: `@attribute('.row', 'title')`. A value for a child component: `@property('my-child', 'items')`.
+
+The rest of this section is kept for existing code.
 
 Reactive state management with automatic DOM updates when state changes. State values are accessible in templates and scripts using special syntax.
 
@@ -203,7 +236,7 @@ class CounterApp extends HTMLElement {
         <div a::title="'Count is'+@count@"></div>
         
         <!-- Event binding with e:: prefix -->
-        <button e::click="@increment@()">Increment (@count@)</button>
+        <button e::click="@increment@()">Increment (<!--[text @count@ ]-->)</button>
         
         <!-- Conditional rendering -->
         <div a::style="@isActive@ ? 'color: green' : 'color: red'">
@@ -934,7 +967,6 @@ Apply styles and classes dynamically with `@applyStyle` and `@applyClass`.
 ```typescript
 @elementDefine('styled-component')
 class StyledComponent extends HTMLElement {
-  @state('isActive')
   isActive = false;
 
   @event('button', 'click')
@@ -1144,7 +1176,7 @@ An attribute value of the form `{{= expression }}` is evaluated as JavaScript in
 - `this` is the element that owns the attribute; the helper/host variables are in scope: `$this`, `$host`, `$parentHost`, `$hosts`, `$firstHost`, `$lastHost`, `$appHost`, `$appHosts`, `$d`, `$w`, `$q`, `$qa`, `$qi`
 - The result keeps its JavaScript type (then `type` conversion applies); on error the raw string is used
 
-Template bindings inside `@onConnectedBody*` HTML (`@state@`, `<!--[html ]-->`, `<!--[text ]-->`, `a::`, `e::`, and `p::` for DOM properties) are described in the `@state` section.
+Template bindings inside `@onConnectedBody*` HTML (`@state@`, `<!--[html ]-->`, `<!--[text ]-->`, `a::`, `e::`, and `p::` for DOM properties) are described in the (deprecated) `@state` section.
 
 ---
 
@@ -1781,7 +1813,7 @@ class MixedKeysExample extends HTMLElement {
 **Supported Decorators with valueKey:**
 - `@applyAttribute` / `@attribute`
 - `@applyProperty` / `@property`
-- `@applySlot(id, { position, valueKey })` (the `clearSlot` / `appendHtmlSlot` / ... shorthands take no options)
+- `@applySlot(id, { position, valueKey })` (deprecated; the `clearSlot` / `appendHtmlSlot` / ... shorthands take no options)
 - `@applyNode` / `@replaceChildren` / `@innerHtml` / etc.
 - `@applyStyle` / `@updateStyle` / etc.
 - `@applyClass` / `@updateClass` / etc.

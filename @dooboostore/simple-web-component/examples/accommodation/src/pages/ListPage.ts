@@ -1,4 +1,4 @@
-import { appendHtmlSlot, innerHtml, state, event, elementDefine, onConnectedBody, onConnectedAfter, updateClass } from '@dooboostore/simple-web-component';
+import { innerHtml, event, elementDefine, onConnectedBody, onConnectedAfter, updateClass } from '@dooboostore/simple-web-component';
 import {Inject} from '@dooboostore/simple-boot';
 import {Router} from '@dooboostore/core-web';
 import {type Accommodation, AccommodationService} from '../services/AccommodationService';
@@ -135,21 +135,6 @@ export default (w: Window) => {
       this.updateCardData();
       this.updateMapMarkers();
     }
-
-    @event('.c-btn', 'click')
-    wow(){
-      alert(1)
-      this.ww = '<i>aaaaaaa</i>'
-    }
-
-    @state('ww')
-    ww="<b>dddddddddd</b>"
-
-    @appendHtmlSlot('zzz')
-    zzz(){
-      return '<b>aa</b>'
-    }
-
 
     @onConnectedBody({ useShadow: true })
     render() {
