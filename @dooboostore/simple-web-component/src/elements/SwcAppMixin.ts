@@ -98,6 +98,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
     abstract onSwcAppConnected(...args: any[]): void | Promise<void>;
     _routeChangeInvocations = 0;
     _connectedInvocations = 0;
+    _pendingRenders = new Set<Promise<unknown>>();
 
     _childrenRouteChangedInterval: any;
     _childrenConnectedDoneInterval: any;
@@ -524,6 +525,17 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
         this._invokeMessageSubscribers(instance, message);
       });
       this._messageSubject.next(message);
+    }
+
+    _trackRender(render: Promise<unknown>): void {
+      this._pendingRenders.add(render);
+      const done = () => { this._pendingRenders.delete(render); };
+      render.then(done, done);
+    }
+
+    async whenRendered(): Promise<void> {
+      // 들어간 내용이 또 비동기 렌더를 시작할 수 있어 빌 때까지 다시 본다
+      while (this._pendingRenders.size) await Promise.allSettled([...this._pendingRenders]);
     }
 
     connectedElements(): Array<HTMLElement & SwcElement> {

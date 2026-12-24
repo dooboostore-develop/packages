@@ -159,12 +159,14 @@ export function applySlot(targetId: string, opt: OptionalType<ApplySlotOptions, 
 
       let res = original.apply(this, args);
       if (res instanceof Promise) {
-        return res.then(asyncRes => {
+        const rendered = res.then(asyncRes => {
           const extracted = extractValue(asyncRes);
           const nodes = resToNodes(extracted)
           fallbackNodes.forEach((it: any) => it.remove());
           applyToDom(host, swcId, targetId, options.position, nodes);
-        })
+        });
+        SwcUtils.getAppHost(this)?._trackRender?.(rendered);
+        return rendered;
       } else {
         const extracted = extractValue(res);
         const nodes: Node[] = resToNodes(extracted);

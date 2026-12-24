@@ -1348,7 +1348,7 @@ w.document.addEventListener('DOMContentLoaded', async () => {
 
 **Main `connect()` options (`SwcAttributeConfigType`):** `routeType` (`'path' | 'hash' | 'element'`), `path` (first URL), `container` (DI container symbol), `window`, `onStartedLazyDefineComponent` (component factories), `onEngineStarted(sp, app)`, `onConnected` / `onDisconnected`, `onConnectedChildBefore` / `onConnectedChildAfter`, `onDisconnectedChildBefore` / `onDisconnectedChildAfter`, `onChildrenConnectedDone`, `onChildrenRouteChanged`, `messageReplayBufferSize`, `ssr`, `otherInstanceSim`, `scrollRestoration` (path/hash routers: browser back/forward restores the scroll position, also for content that arrives later — `true` or `{ timeoutMs }`; see core-web `Router`).
 
-App host methods: `routing(path)`, `back()`, `forward()`, `reload()`, `publishMessage(message)`, `observeMessage(...)`, `connectedElements()`.
+App host methods: `routing(path)`, `back()`, `forward()`, `reload()`, `publishMessage(message)`, `observeMessage(...)`, `connectedElements()`, `whenRendered()` (resolves when every async render in progress — a method under the `@innerHtml` / `@applyNode` / `@applySlot` family that returned a Promise — is in the DOM or has failed; e.g. await it before serializing a pre-rendered page).
 
 #### Factory Pattern - Component Registration
 
@@ -2150,9 +2150,8 @@ host.observeMessage({ type: 'auth-changed', subject: 'replay' }) // options-obje
 - Replay only works when `type` is given; options without a type receive live messages only.
 - Returns an `Observable`; `unsubscribe()` the `Subscription` yourself (usually in `onDisconnected`).
 
-When publishing from the host itself, call `this.publishMessage` directly.
-The `@publishSwcAppMessage` decorator publishes through the parent host, and the
-host itself has no parent, so the message would be dropped.
+`@publishSwcAppMessage` publishes through the nearest parent app. On the outermost app
+itself, which has no parent app, it publishes on that app (same as `this.publishMessage`).
 
 Use `connectedElements()` to get the currently connected child elements.
 

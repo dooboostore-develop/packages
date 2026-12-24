@@ -270,12 +270,14 @@ export function applyNode(selectorOrOptions: ApplyNodeSelector | ApplyNodeOption
       }
 
       if (res instanceof Promise) {
-        return res.then(finalRes => {
+        const rendered = res.then(finalRes => {
           const extracted = decide(finalRes);
           fallbackNodes.forEach((it: any)=>it.remove());
           if (extracted !== undefined && targetEl) runApply(targetEl, extracted);
           return finalRes;
         });
+        SwcUtils.getAppHost(this)?._trackRender?.(rendered);
+        return rendered;
       } else {
         const extracted = decide(res);
         if (extracted !== undefined && targetEl) runApply(targetEl, extracted);

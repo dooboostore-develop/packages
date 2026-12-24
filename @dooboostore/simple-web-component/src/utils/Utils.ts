@@ -470,7 +470,8 @@ export namespace SwcUtils {
   export const getAppHost = (el: HTMLElement): SwcAppInterface | undefined => {
     const appHosts = getAppHosts(el);
     const appHostsWithoutSelf = appHosts.filter(h => h !== el);
-    return appHostsWithoutSelf.length > 0 ? appHostsWithoutSelf[appHostsWithoutSelf.length - 1] : undefined;
+    // 가장 가까운 부모 앱. 부모 앱이 없는 맨 바깥 앱이면 자기 자신 (앱 본체에 붙인 @publishSwcAppMessage · @swcAppRoute 가 버려지지 않게)
+    return appHostsWithoutSelf[appHostsWithoutSelf.length - 1] ?? appHosts[0];
   };
 
   /**

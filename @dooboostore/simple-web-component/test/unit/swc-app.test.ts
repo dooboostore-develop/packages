@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { Sim, inject } from '@dooboostore/simple-boot';
 import { createWindow, sleep, uniqueTag } from './dom.ts';
-import { elementDefine, onConnectedBodyShadow, onConnectedBefore, defineSwcAppAll, SwcAppMixin } from '../../src/index.ts';
+import { elementDefine, innerHtml, onConnectedBodyShadow, onConnectedBefore, defineSwcAppAll, publishSwcAppMessage, SwcAppMixin } from '../../src/index.ts';
 
 test('defineSwcAppAll registers every SwcApp variant', async () => {
   const { w, destroy } = await createWindow();
@@ -115,5 +115,61 @@ test('a child defined before its app connects waits for connect(): @inject resol
   await sleep(50);
   assert.deepStrictEqual(seen, ['before:loaded', 'render']);
   assert.ok(w.document.querySelector(tag).shadowRoot?.querySelector('.ok'));
+  destroy();
+});
+
+test('@publishSwcAppMessage on the app itself: the outermost app publishes on its own bus, a nested app on its parent', async () => {
+  const tag = 'swc-app-' + uniqueTag('pub');
+  const { w, destroy } = await createWindow(`<!DOCTYPE html><html><body><div id="outer" is="${tag}"><div id="inner" is="${tag}"></div></div></body></html>`);
+  @elementDefine(tag, { window: w, extends: 'div' })
+  class PubApp extends SwcAppMixin(w.HTMLDivElement) {
+    onConnected() {}
+    onSwcAppConnected() {}
+    onDisconnected() {}
+    @publishSwcAppMessage('lang') say(v: string) { return v; }
+  }
+  const outer: any = w.document.querySelector('#outer');
+  const inner: any = w.document.querySelector('#inner');
+  await outer.connect({ container: Symbol('outer'), window: w });
+  await inner.connect({ container: Symbol('inner'), window: w });
+  const got: string[] = [];
+  outer.observeMessage('lang').subscribe((m: any) => got.push('outer:' + m.data));
+  inner.observeMessage('lang').subscribe((m: any) => got.push('inner:' + m.data));
+  outer.say('ko');
+  inner.say('en');
+  assert.deepStrictEqual(got, ['outer:ko', 'outer:en']);
+  destroy();
+});
+
+test('whenRendered: waits for async renders, also ones started by the content that arrived, and does not hang on a failed one', async () => {
+  const late = uniqueTag('late'), page = uniqueTag('page');
+  const { w, destroy } = await createWindow(`<!DOCTYPE html><html><body><div id="app" is="swc-app-div"><${page}></${page}></div></body></html>`);
+  await defineSwcAppAll(w);
+  const app: any = w.document.querySelector('#app');
+  await app.connect({
+    path: '/', routeType: 'path', container: Symbol('rendered'), window: w,
+    onStartedLazyDefineComponent: [(win: any) => {
+      @elementDefine(late, { window: win })
+      class Late extends win.HTMLElement {
+        @onConnectedBefore start() { void (this as any).load(); }
+        @innerHtml async load() { await sleep(30); return '<b class="late">late</b>'; }
+      }
+    }, (win: any) => {
+      @elementDefine(page, { window: win })
+      class Page extends win.HTMLElement {
+        @innerHtml({ fallback: () => '<i class="loading"></i>' }) async load() { await sleep(60); return `<${late}></${late}>`; }
+        @innerHtml async broken() { await sleep(10); throw new Error('no'); }
+      }
+    }],
+  });
+  await sleep(40);
+  await app.whenRendered(); // nothing pending: resolves at once
+  const el: any = w.document.querySelector(page);
+  el.broken().catch(() => {});
+  void el.load();
+  assert.ok(el.querySelector('.loading'));
+  await app.whenRendered();
+  assert.ok(!el.querySelector('.loading'));
+  assert.ok(el.querySelector('.late'), 'content of the late element is in');
   destroy();
 });

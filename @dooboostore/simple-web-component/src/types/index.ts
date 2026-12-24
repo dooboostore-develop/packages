@@ -85,6 +85,9 @@ export interface SwcAppInterface extends HTMLElement, SwcElement {
   observeMessage<T = any>(options: SwcAppMessageObserveOptions): Observable<SwcAppMessage<T>>;
   /** 현재 연결된 자식 엘리먼트 목록 */
   connectedElements(): Array<HTMLElement & SwcElement>;
+  /** 진행 중인 비동기 렌더(Promise 를 돌려준 @innerHtml · @applyNode · @applySlot 계열)가 모두 화면에 들어갈 때까지 기다린다. 실패한 렌더도 끝난 것으로 본다 */
+  whenRendered(): Promise<void>;
+  _trackRender?(render: Promise<unknown>): void;
 }
 
 export interface SwcElement {
