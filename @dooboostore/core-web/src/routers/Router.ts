@@ -337,15 +337,9 @@ export abstract class Router<T = any> {
     const option = this._config.scrollRestoration;
     const timeoutMs = (typeof option === 'object' ? option.timeoutMs : undefined) ?? 3000;
     const started = Date.now();
-    let frame: any;
     let lastHeight = -1;
     let stableFrames = 0;
-    const cancel = () => {
-      if (frame !== undefined) w.cancelAnimationFrame?.(frame);
-      ROUTER_SCROLL_CANCEL_EVENTS.forEach(it => w.removeEventListener(it, cancel));
-      if (this.scrollRestoreCancel === cancel) this.scrollRestoreCancel = undefined;
-    };
-    const step = () => {
+    this.eachFrame(() => {
       const height = w.document.documentElement.scrollHeight;
       const max = height - w.innerHeight;
       const timeout = Date.now() - started > timeoutMs;
@@ -353,14 +347,46 @@ export abstract class Router<T = any> {
         if (Math.abs((w.scrollY ?? 0) - target) >= 1) w.scrollTo(0, Math.min(target, Math.max(0, max)));
         // 막 그려진 화면은 높이가 몇 프레임 더 바뀔 수 있다 (스크롤 앵커링으로 밀린다) — 높이가 10 프레임 그대로일 때까지 다시 맞춘다
         stableFrames = height === lastHeight ? stableFrames + 1 : 0;
-        if (timeout || stableFrames >= 10) return cancel();
+        if (timeout || stableFrames >= 10) return true;
       }
       lastHeight = height;
-      frame = w.requestAnimationFrame(step);
+      return false;
+    });
+  }
+
+  /**
+   * go() 로 맨 위에 온 뒤: 폰에서 미끄러지던 스크롤이 scrollTo(0, 0) 을 덮어 떠나온 자리(left)로 돌아갈 수 있어 30 프레임 동안 다시 올린다.
+   * left 에서 한 화면 넘게 떨어진 곳은 앱이 일부러 스크롤한 것으로 보고 두어 둔다.
+   */
+  private keepTop(left: number) {
+    const w = this._config.window;
+    if (left < 1 || typeof w.requestAnimationFrame !== 'function' || typeof w.addEventListener !== 'function') return;
+    let frames = 0;
+    this.eachFrame(() => {
+      const y = w.scrollY ?? 0;
+      const max = Math.max(0, w.document.documentElement.scrollHeight - w.innerHeight);
+      if (y >= 1 && Math.abs(y - Math.min(left, max)) < w.innerHeight) w.scrollTo(0, 0);
+      return ++frames >= 30;
+    });
+  }
+
+  /** step 이 true 를 줄 때까지 매 프레임 부른다. 사용자가 손대거나 다른 이동이 시작되면 그만 */
+  private eachFrame(step: () => boolean) {
+    this.scrollRestoreCancel?.();
+    const w = this._config.window;
+    let frame: any;
+    const cancel = () => {
+      if (frame !== undefined) w.cancelAnimationFrame?.(frame);
+      ROUTER_SCROLL_CANCEL_EVENTS.forEach(it => w.removeEventListener(it, cancel));
+      if (this.scrollRestoreCancel === cancel) this.scrollRestoreCancel = undefined;
+    };
+    const tick = () => {
+      if (step()) return cancel();
+      frame = w.requestAnimationFrame(tick);
     };
     ROUTER_SCROLL_CANCEL_EVENTS.forEach(it => w.addEventListener(it, cancel, {passive: true}));
     this.scrollRestoreCancel = cancel;
-    frame = w.requestAnimationFrame(step);
+    frame = w.requestAnimationFrame(tick);
   }
 
   getPathData(urlExpression: string, currentUrl = this.getPathName()): any {
@@ -401,6 +427,7 @@ export abstract class Router<T = any> {
     const target = config;
 
     const navigate = () => {
+      const left = this._config.window?.scrollY ?? 0;
       if (target?.replace) {
         this.replace(target.path, target.state);
       } else {
@@ -411,6 +438,7 @@ export abstract class Router<T = any> {
       if (target.scrollToTop !== false) {
         try {
           this._config.window?.scrollTo?.(0, 0);
+          this.keepTop(left);
         } catch (e) {
         }
       }

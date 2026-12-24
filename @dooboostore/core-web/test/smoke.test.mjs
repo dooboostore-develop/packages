@@ -100,3 +100,32 @@ test('core-web Router: scrollRestoration is a no-op without history (SSR)', () =
   router.go('/a');
   assert.equal(router.getData(), undefined);
 });
+
+test('core-web Router: go() returns to the top when momentum brings the old position back, not when the app scrolls elsewhere', () => {
+  const setup = () => {
+    const w = fakeWindow();
+    const queue = [];
+    w.document.documentElement.scrollHeight = 5000;
+    w.requestAnimationFrame = cb => queue.push(cb);
+    w.cancelAnimationFrame = () => { queue.length = 0; };
+    w.scrollY = 3000;
+    const router = new mod.PathRouter({ window: w });
+    return { w, router, frame: () => queue.splice(0).forEach(cb => cb(0)) };
+  };
+  const a = setup();
+  a.router.go('/a');
+  a.w.scrollY = 3020;
+  a.frame();
+  assert.equal(a.w.scrollY, 0, 'momentum is undone');
+  a.w.scrollY = 600;
+  a.frame();
+  assert.equal(a.w.scrollY, 600, 'a scroll to another place stays');
+  a.w.dispatch('touchstart');
+  a.w.scrollY = 3000;
+  a.frame();
+  assert.equal(a.w.scrollY, 3000, 'stops when the user touches');
+  const b = setup();
+  b.router.go({ path: '/b', scrollToTop: false });
+  b.frame();
+  assert.equal(b.w.scrollY, 3000, 'scrollToTop: false leaves the scroll alone');
+});
