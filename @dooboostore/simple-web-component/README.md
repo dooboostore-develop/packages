@@ -910,7 +910,7 @@ close() {}
 @removeNode('.editor', { valueKey: 'close' })  // removes only when close is truthy
 save() { return { close: this.saved }; }
 ```
-- Options: `position`, `root`, `filter`, `fallback`, `valueKey`. Ready-made `filter` helpers: `skipIfSameTagPresent`, `skipIfExists(selector)`, `skipIfEmpty`, `applyIfChanged` (e.g. `@innerHtmlLight({ filter: skipIfExists('my-page') })`)
+- Options: `position`, `root`, `filter`, `fallback`, `after`, `valueKey`. `after(target, value, { currentThis, helper })` runs right after the value is in the DOM — for an async method once it settles, not for the `fallback` — e.g. `@innerHtml('.doc', { after: (el) => highlight(el) })`. Ready-made `filter` helpers: `skipIfSameTagPresent`, `skipIfExists(selector)`, `skipIfEmpty`, `applyIfChanged` (e.g. `@innerHtmlLight({ filter: skipIfExists('my-page') })`)
 
 **Position Options:**
 ```typescript

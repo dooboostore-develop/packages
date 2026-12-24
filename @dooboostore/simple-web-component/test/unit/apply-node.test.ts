@@ -349,3 +349,29 @@ test('applyNode(options) targets the element itself; applyAppHost targets the sw
   assert.ok(app.querySelector(':scope > footer.from-child'), 'appended to the app host');
   destroy();
 });
+
+test('after: runs once the value is in the DOM, async methods when they settle, not for fallback or a filtered call', async () => {
+  const { w, destroy } = await createWindow();
+  const tag = uniqueTag('after');
+  const seen: string[] = [];
+  let allow = true;
+  const after = (target: any, value: any, { currentThis }: any) => { seen.push(`${html(target)}|${value}|${currentThis.tagName.toLowerCase() === tag}`); };
+  @elementDefine(tag, { window: w })
+  class El extends w.HTMLElement {
+    @onConnectedBodyLight render() { return '<div class="t"></div>'; }
+    @innerHtmlLight('.t', { after, filter: () => allow }) now() { return '<b>now</b>'; }
+    @innerHtmlLight('.t', { after, fallback: () => '<i>loading</i>' }) async later() { await sleep(20); return '<b>later</b>'; }
+  }
+  const el = await mount<any>(w, tag);
+  el.now();
+  assert.deepStrictEqual(seen, ['<b>now</b>|<b>now</b>|true']);
+  allow = false;
+  el.now();
+  assert.strictEqual(seen.length, 1, 'filter false → not called');
+  const p = el.later();
+  assert.strictEqual(html(el.querySelector('.t')), '<i>loading</i>');
+  assert.strictEqual(seen.length, 1, 'not called for the fallback');
+  await p;
+  assert.deepStrictEqual(seen.slice(1), ['<b>later</b>|<b>later</b>|true']);
+  destroy();
+});

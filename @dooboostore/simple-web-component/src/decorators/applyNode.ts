@@ -23,6 +23,8 @@ export interface ApplyNodeBaseOptions {
   position?: ApplyNodePosition;
   filter?: (target: HTMLElement | ShadowRoot, newValue: any, meta: { currentThis: any, helper: HelperHostSet }) => boolean;
   fallback?: (helper: HelperHostSet) => any;
+  /** 값이 DOM 에 들어간 직후 불린다 (Promise 를 돌려준 메서드는 끝난 뒤 한 번). fallback 이나 filter 로 건너뛴 때는 안 불린다. 인자는 filter 와 같다 */
+  after?: (target: HTMLElement | ShadowRoot, newValue: any, meta: { currentThis: any, helper: HelperHostSet }) => void;
   valueKey?: symbol | string;
 }
 
@@ -258,6 +260,7 @@ export function applyNode(selectorOrOptions: ApplyNodeSelector | ApplyNodeOption
         // 사용자가 filter를 명시하면 그 조건으로, 아니면 항상 적용
         if (!options.filter || options.filter(target, processedVal, {currentThis: this, helper: hostSet})) {
           applyToDom(this, target, processedVal, pos, currentWin);
+          options.after?.(target, processedVal, {currentThis: this, helper: hostSet});
         }
       };
 
