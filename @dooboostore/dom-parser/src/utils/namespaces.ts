@@ -7,6 +7,16 @@ export const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 export const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
 
+/** HTML elements whose content is literal text: no markup, no entities, and serialized unescaped. */
+export const HTML_RAW_TEXT_TAGS: ReadonlySet<string> = new Set(['script', 'style', 'xmp', 'iframe', 'noembed', 'noframes']);
+
+/** HTML elements whose content is text with entities decoded, but no markup. */
+export const HTML_RCDATA_TAGS: ReadonlySet<string> = new Set(['title', 'textarea']);
+
+/** Foreign elements whose children are HTML (integration points). */
+const SVG_INTEGRATION_POINTS = new Set(['foreignobject', 'desc', 'title']);
+const MATHML_INTEGRATION_POINTS = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
+
 /**
  * SVG tag name adjustments, per the HTML spec
  * (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign).
@@ -156,11 +166,10 @@ export function elementNamespaceForTag(tagName: string, parentNS: string | null)
 
 /**
  * Determines the namespace context for an element's *children*.
- * `<foreignObject>` is an HTML integration point: its children are HTML.
+ * Integration points such as `<foreignObject>` have HTML children.
  */
 export function childNamespaceForElement(localName: string, elementNS: string | null): string | null {
-  if (elementNS === SVG_NAMESPACE && localName.toLowerCase() === 'foreignobject') {
-    return null;
-  }
+  if (elementNS === SVG_NAMESPACE && SVG_INTEGRATION_POINTS.has(localName.toLowerCase())) return null;
+  if (elementNS === MATHML_NAMESPACE && MATHML_INTEGRATION_POINTS.has(localName.toLowerCase())) return null;
   return elementNS;
 }

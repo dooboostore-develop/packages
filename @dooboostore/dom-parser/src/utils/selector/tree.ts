@@ -3,71 +3,43 @@
  * no selector parsing here.
  */
 
+import type { SelectorContext, SiblingPosition } from './types';
+
 export function isInputElement(element: any): boolean {
     const tagName = (element.tagName || '').toLowerCase();
     return tagName === 'input' || tagName === 'select' || tagName === 'textarea';
 }
 
-export function isFirstChild(element: any): boolean {
+const NO_POSITION: SiblingPosition = { index: -1, count: 0, typeIndex: -1, typeCount: 0 };
+
+/**
+ * Position of an element among its siblings. All siblings are numbered in one
+ * pass and kept in `ctx.positions`, so a query stays linear in the sibling count.
+ */
+export function positionOf(element: any, ctx: SelectorContext): SiblingPosition {
     const parent = element.parentNode;
-    if (!parent || !('children' in parent)) return false;
-
-    const children = (parent as any).children;
-    return children.length > 0 && children[0] === element;
-}
-
-export function isLastChild(element: any): boolean {
-    const parent = element.parentNode;
-    if (!parent || !('children' in parent)) return false;
-
-    const children = (parent as any).children;
-    return children.length > 0 && children[children.length - 1] === element;
-}
-
-export function getChildIndex(element: any): number {
-    const parent = element.parentNode;
-    if (!parent || !('children' in parent)) return -1;
-
-    const children = (parent as any).children;
-    for (let i = 0; i < children.length; i++) {
-        if (children[i] === element) {
-            return i;
+    if (!parent || !('children' in parent)) return NO_POSITION;
+    let positions = ctx.positions?.get(parent);
+    if (!positions) {
+        positions = new Map();
+        const siblings = elementChildren(parent);
+        const typeCounts = new Map<string, number>();
+        siblings.forEach((sibling, index) => {
+            const tag = (sibling.tagName || '').toLowerCase();
+            const typeIndex = typeCounts.get(tag) ?? 0;
+            typeCounts.set(tag, typeIndex + 1);
+            positions!.set(sibling, { index, count: siblings.length, typeIndex, typeCount: 0 });
+        });
+        for (const [sibling, position] of positions) {
+            position.typeCount = typeCounts.get((sibling.tagName || '').toLowerCase())!;
         }
+        ctx.positions?.set(parent, positions);
     }
-    return -1;
+    return positions.get(element) ?? NO_POSITION;
 }
 
-export function elementSiblings(element: any): any[] {
-    const parent = element.parentNode as any;
-    if (!parent || !('children' in parent)) return [];
-    return Array.from(parent.children);
-}
-
-export function getChildIndexOfType(element: any): number {
-    const tag = (element.tagName || '').toLowerCase();
-    let index = 0;
-    for (const sibling of elementSiblings(element)) {
-        if (sibling === element) return index;
-        if (((sibling.tagName || '') as string).toLowerCase() === tag) index++;
-    }
-    return -1;
-}
-
-export function getChildIndexFromEnd(element: any): number {
-    const siblings = elementSiblings(element);
-    const i = siblings.indexOf(element as any);
-    return i === -1 ? -1 : siblings.length - 1 - i;
-}
-
-export function getChildIndexOfTypeFromEnd(element: any): number {
-    const tag = (element.tagName || '').toLowerCase();
-    const same = elementSiblings(element).filter(s => ((s.tagName || '') as string).toLowerCase() === tag);
-    const i = same.indexOf(element as any);
-    return i === -1 ? -1 : same.length - 1 - i;
-}
-
-export function getElementSiblingCount(element: any): number {
-    return elementSiblings(element).length;
+function elementChildren(parent: any): any[] {
+    return Array.from((parent._childNodesInternal ?? parent.childNodes) as any[]).filter(n => n?.nodeType === 1);
 }
 
 export function getTreeRoot(element: any): any {
@@ -79,12 +51,7 @@ export function getTreeRoot(element: any): any {
 }
 
 export function previousElementSibling(element: any): any {
-    let sibling = element.previousSibling;
-    while (sibling) {
-        if (sibling.nodeType === 1) return sibling;
-        sibling = sibling.previousSibling;
-    }
-    return null;
+    return findMatchingSibling(element, () => true);
 }
 
 /**
@@ -187,10 +154,11 @@ export const PLACEHOLDER_INPUT_TYPES: ReadonlySet<string> = new Set([
  * Walk preceding element siblings, returning the first one accepted by `test`.
  */
 export function findMatchingSibling(element: any, test: (el: any) => boolean): any {
-    let sibling = previousElementSibling(element);
-    while (sibling) {
-        if (test(sibling)) return sibling;
-        sibling = previousElementSibling(sibling);
+    const parent = element.parentNode;
+    if (!parent) return null;
+    const siblings = parent._childNodesInternal ?? parent.childNodes;
+    for (let i = Array.prototype.indexOf.call(siblings, element) - 1; i >= 0; i--) {
+        if (siblings[i].nodeType === 1 && test(siblings[i])) return siblings[i];
     }
     return null;
 }

@@ -1,5 +1,5 @@
 import type { ChainLink, SelectorMatcher } from './types';
-import { splitTopLevel, splitCombinators, splitCompound, splitPseudo, cssUnescape, isHostComponent } from './parse';
+import { splitTopLevel, splitCombinators, splitCompound, splitPseudo, parseAttribute, cssUnescape, isHostComponent } from './parse';
 import {
     TagMatcher,
     IdMatcher,
@@ -19,7 +19,6 @@ import {
 import { ComplexMatcher, SelectorListMatcher } from './complex';
 
 const TAG_RE = /^[a-zA-Z][a-zA-Z0-9:-]*$/;
-const ATTR_RE = /^([^=!*^$~|]+)(?:([=!*^$~|]+)(['"]?)([^'"]*)(['"]?))?$/;
 
 /**
  * Selector factory: the only sanctioned way to build matchers.
@@ -125,10 +124,11 @@ export function createSimple(component: string): SimpleMatcher {
             }
         }
         if ((name === 'nth-child' || name === 'nth-last-child') && arg !== undefined) {
-            const ofMatch = /^(.*?)\s+of\s+(.+)$/i.exec(arg.trim());
-            if (ofMatch) {
+            const anb = arg.trim();
+            const ofIndex = anb.search(/\sof\s/i);
+            if (ofIndex !== -1) {
                 try {
-                    return new NthChildOfMatcher(ofMatch[1].trim() || 'n', createMatcher(ofMatch[2].trim()), name === 'nth-last-child');
+                    return new NthChildOfMatcher(anb.slice(0, ofIndex).trim() || 'n', createMatcher(anb.slice(ofIndex + 4).trim()), name === 'nth-last-child');
                 } catch {
                     return new NeverMatcher();
                 }
@@ -142,17 +142,7 @@ export function createSimple(component: string): SimpleMatcher {
 }
 
 function createAttr(compound: string): SimpleMatcher {
-    let attrContent = compound.slice(1, -1);
-    let insensitive = false;
-    const modMatch = attrContent.match(/^(.*?)\s+([iI])$/);
-    if (modMatch && /[=!*^$~|]/.test(modMatch[1])) {
-        insensitive = true;
-        attrContent = modMatch[1];
-    }
-    const match = attrContent.match(ATTR_RE);
-    if (!match) return new NeverMatcher();
-    const name = cssUnescape(match[1].trim());
-    const operator = (match[2] || '') as AttrOperator;
-    const value = cssUnescape(match[4] || '');
-    return new AttrMatcher(name, operator, value, insensitive);
+    const attr = parseAttribute(compound.slice(1, -1));
+    if (!attr) return new NeverMatcher();
+    return new AttrMatcher(cssUnescape(attr.name), attr.operator as AttrOperator, cssUnescape(attr.value), attr.insensitive);
 }

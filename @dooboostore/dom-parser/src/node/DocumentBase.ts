@@ -298,27 +298,24 @@ export class DocumentBase extends ParentNodeBase implements Document {
   exitPointerLock(): void {}
 
   getElementById(elementId: string): HTMLElement | null {
-    const elements = this.querySelectorAll(`#${elementId}`);
-    return elements.length > 0 ? (elements[0] as HTMLElement) : null;
+    return this._findById(elementId) as HTMLElement | null;
   }
 
   getElementsByClassName(classNames: string): HTMLCollectionOf<Element> {
-    const elements = this.querySelectorAll(`.${classNames.split(' ').join('.')}`);
-    return new HTMLCollectionOfImp(Array.from(elements)) as unknown as HTMLCollectionOf<Element>;
+    return new HTMLCollectionOfImp(this._collectByClassName(classNames)) as unknown as HTMLCollectionOf<Element>;
   }
 
   // @ts-ignore
   getElementsByName(elementName: string): NodeListOfImp<HTMLElement> {
-    const elements = this.querySelectorAll(`[name="${elementName}"]`);
-    return new NodeListOfImp<HTMLElement>(Array.from(elements) as unknown as HTMLElement[]) as unknown as NodeListOfImp<HTMLElement>;
+    const elements = this._collect(el => el.getAttribute('name') === elementName);
+    return new NodeListOfImp<HTMLElement>(elements as unknown as HTMLElement[]) as unknown as NodeListOfImp<HTMLElement>;
   }
 
   // @ts-ignore
   getElementsByTagName<K extends keyof HTMLElementTagNameMap>(qualifiedName: K): HTMLCollectionOf<HTMLElementTagNameMap[K]>;
   getElementsByTagName(qualifiedName: string): HTMLCollectionOfImp<Element>;
   getElementsByTagName(qualifiedName: string): HTMLCollectionOfImp<Element> {
-    const elements = this.querySelectorAll<Element>(qualifiedName);
-    return new HTMLCollectionOfImp(Array.from(elements));
+    return new HTMLCollectionOfImp(this._collectByTagName(qualifiedName));
   }
 
   // @ts-ignore

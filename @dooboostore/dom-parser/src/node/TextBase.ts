@@ -34,6 +34,15 @@ export class TextBase extends ChildNodeBase implements Text {
     return this._data.length;
   }
 
+  // NodeBase keeps its own copy of the value; the data here is the real one.
+  get nodeValue(): string | null {
+    return this.data;
+  }
+
+  set nodeValue(value: string | null) {
+    this.data = value ?? '';
+  }
+
   get textContent(): string | null {
     // _data always holds decoded text (entities are decoded at parse time
     // per the HTML "insert a character" algorithm), so return it as-is.

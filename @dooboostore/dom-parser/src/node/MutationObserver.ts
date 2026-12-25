@@ -131,6 +131,13 @@ export class MutationObserverImpl {
       set = new Set();
       registrations.set(target, set);
     }
+    // Observing the same target again replaces the options instead of doubling the records.
+    for (const reg of set) {
+      if (reg.observer === this && !reg.transient) {
+        reg.options = { ...options };
+        return;
+      }
+    }
     set.add({ observer: this, options: { ...options }, transient: false });
     registrationCount++;
     this._observations.push({ target });
@@ -170,6 +177,9 @@ export class MutationObserverImpl {
   /** @internal */
   trackTransient(target: any, options: MutationObserverInit): void {
     this._transient.push({ target, options });
+    // Transient registrations expire at the next delivery, even when it has no records.
+    pendingObservers.add(this);
+    scheduleDelivery();
   }
 
   /** @internal */

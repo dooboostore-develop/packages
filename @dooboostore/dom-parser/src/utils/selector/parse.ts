@@ -304,6 +304,35 @@ export function splitPseudo(selector: string): { name: string; arg: string | und
     };
 }
 
+/**
+ * Parses the inside of an attribute selector (`href^="x" i`).
+ * Returns null when malformed; `value` still has its CSS escapes.
+ */
+export function parseAttribute(inner: string): { name: string; operator: string; value: string; quoted: boolean; insensitive: boolean } | null {
+    const match = /^([^=!*^$~|]+)([=!*^$~|]*)([\s\S]*)$/.exec(inner);
+    if (!match) return null;
+    const name = match[1].trim();
+    const operator = match[2];
+    const rest = match[3].trim();
+    if (!name || (!operator && rest)) return null;
+
+    const quote = rest[0];
+    if (quote === '"' || quote === "'") {
+        let end = 1;
+        while (end < rest.length && rest[end] !== quote) end += rest[end] === '\\' ? 2 : 1;
+        const flag = rest.slice(end + 1).trim().toLowerCase();
+        if (end >= rest.length || !['', 'i', 's'].includes(flag)) return null;
+        return { name, operator, value: rest.slice(1, end), quoted: true, insensitive: flag === 'i' };
+    }
+    if (/['"]/.test(rest)) return null;
+    const hasFlag = /\s[iIsS]$/.test(rest);
+    return {
+        name, operator, quoted: false,
+        value: hasFlag ? rest.slice(0, -1).trimEnd() : rest,
+        insensitive: hasFlag && /i$/i.test(rest),
+    };
+}
+
 /** True for :host / :host(...) / :host-context(...) components. */
 export function isHostComponent(component: string): boolean {
     return component === ':host' || component.startsWith(':host(') || component.startsWith(':host-context(');

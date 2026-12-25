@@ -25,20 +25,10 @@ class DOMException extends Error {
  * corrupting (or infinitely looping over) the tree.
  */
 function assertNoCycle(parent: any, node: any): void {
-  if (node === parent) {
-    throw new DOMException('The new child is an ancestor of the parent', 'HierarchyRequestError');
-  }
-  const queue: any[] = [...((node as any)._childNodesInternal || node.childNodes || [])];
-  for (let head = 0; head < queue.length; head++) {
-    const current = queue[head];
-    if (!current) continue;
-    if (current === parent) {
-      throw new DOMException('The new child is an ancestor of the parent', 'HierarchyRequestError');
-    }
-    const children = current._childNodesInternal || current.childNodes;
-    if (children) {
-      for (let i = 0; i < children.length; i++) queue.push(children[i]);
-    }
+  // A childless node can only be its own ancestor (the common parse case).
+  const hasChildren = node._childNodesInternal?.length > 0;
+  for (let n = parent; n; n = hasChildren ? n._parentNodeInternal : null) {
+    if (n === node) throw new DOMException('The new child is an ancestor of the parent', 'HierarchyRequestError');
   }
 }
 
@@ -89,7 +79,6 @@ export abstract class NodeBase implements Node {
   public _parentNodeInternal: NodeBase | null = null; // Internal parent reference
   public _ownerDocument: Document | null = null; // Made public for ChildNodeBase access
   protected _nodeValue: string | null = null;
-  protected _textContent: string | null = null;
   protected _eventListeners: Array<{ type: string; listener: any; options?: any }> = [];
 
   constructor(
@@ -218,107 +207,21 @@ export abstract class NodeBase implements Node {
       return this._nodeValue;
     }
 
-    // For elements, return the stored original text content if available
-    if (this._textContent !== undefined && this._textContent !== null) {
-      return this._textContent;
-    }
-
-    // Fallback: collect from children (for HTML parsed content)
     let text = '';
     for (const child of this._childNodesInternal) {
-      const childText = child.textContent;
-      if (childText !== null && childText !== undefined) {
-        text += childText;
-      }
+      // Comments and processing instructions are not part of the text.
+      if (child.nodeType === COMMENT_NODE || child.nodeType === PROCESSING_INSTRUCTION_NODE) continue;
+      text += child.textContent ?? '';
     }
-    return text.length > 0 ? text : null;
+    return text;
   }
 
   set textContent(value: string | null) {
     // null clears (matches browsers); everything else is String()-coerced
-    const stringValue = coerceNullableString(value);
-    // Store original text content
-    this._textContent = stringValue;
-    // Clear all children and add a single text node
-    this._childNodesInternal = [];
-    if (stringValue) {
-      // Store the literal string; escaping happens on serialization (innerHTML).
-      const { TextBase } = NodeClassRegistry;
-      const textNode = new TextBase(stringValue, this._ownerDocument);
-      this._childNodesInternal.push(textNode);
-      textNode._parentNodeInternal = this;
-    }
-  }
-
-  /**
-   * Escape HTML entities in a string to prevent XSS
-   */
-  protected escapeHTMLEntities(str: string): string {
-    const entityMap: { [key: string]: string } = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    };
-
-    return str.replace(/[&<>"']/g, char => {
-      return entityMap[char] || char;
-    });
-  }
-
-  /**
-   * Decode HTML entities in a string
-   */
-  protected decodeHTMLEntities(str: string): string {
-    const entityMap: { [key: string]: string } = {
-      '&amp;': '&',
-      '&lt;': '<',
-      '&gt;': '>',
-      '&quot;': '"',
-      '&#39;': "'",
-      '&#34;': '"',
-      '&apos;': "'",
-      '&copy;': '©',
-      '&reg;': '®',
-      '&trade;': '™',
-      '&nbsp;': '\u00A0',
-      '&hellip;': '…',
-      '&mdash;': '—',
-      '&ndash;': '–',
-      '&lsquo;': '\u2018',
-      '&rsquo;': '\u2019',
-      '&ldquo;': '"',
-      '&rdquo;': '"'
-    };
-
-    return str.replace(/&[a-zA-Z0-9#]+;/g, entity => {
-      // Handle named entities
-      if (entityMap[entity]) {
-        return entityMap[entity];
-      }
-
-      // Handle numeric entities like &#39; &#34;
-      if (entity.startsWith('&#') && entity.endsWith(';')) {
-        const numStr = entity.slice(2, -1);
-        const num = parseInt(numStr, 10);
-        if (!isNaN(num)) {
-          return String.fromCharCode(num);
-        }
-      }
-
-      // Handle hex entities like &#x27;
-      if (entity.startsWith('&#x') && entity.endsWith(';')) {
-        const hexStr = entity.slice(3, -1);
-        const num = parseInt(hexStr, 16);
-        if (!isNaN(num)) {
-          return String.fromCharCode(num);
-        }
-      }
-
-      // Return original if not recognized
-      return entity;
-    });
+    const text = coerceNullableString(value);
+    this._removeAllChildren();
+    // Store the literal string; escaping happens on serialization (innerHTML).
+    if (text) this.appendChild(new NodeClassRegistry.TextBase(text, this._ownerDocument));
   }
 
   // Node methods - external interface uses Node types, internal uses NodeBase
@@ -349,69 +252,66 @@ export abstract class NodeBase implements Node {
       nodeBase._parentNodeInternal.removeChild(nodeBase);
     }
 
-    this._childNodesInternal.push(nodeBase);
-    nodeBase._parentNodeInternal = this;
+    this._link(nodeBase, this._childNodesInternal.length);
+    this._notifyConnected(nodeBase);
+    return node;
+  }
+
+  /** Puts a detached node at `index`: links it, records the mutation and adopts it into this document. */
+  private _link(node: NodeBase, index: number): void {
+    const siblings = this._childNodesInternal;
+    const previousSibling = siblings[index - 1] ?? null;
+    const nextSibling = siblings[index] ?? null;
+    if (nextSibling) siblings.splice(index, 0, node);
+    else siblings.push(node);
+    node._parentNodeInternal = this;
     if (hasRegisteredObservers()) queueMutation({
-      type: 'childList', target: this, addedNodes: [nodeBase], removedNodes: [],
-      previousSibling: nodeBase.previousSibling ?? null, nextSibling: null,
+      type: 'childList', target: this, addedNodes: [node], removedNodes: [],
+      previousSibling, nextSibling,
       attributeName: null, attributeNamespace: null, oldValue: null,
     });
 
-    // Update ownerDocument recursively and trigger adoptedCallback.
-    // Fast path: same-document appends (the entire initial parse) need no walk —
+    // Fast path: same-document inserts (the entire initial parse) need no walk —
     // every node already carries this document from creation.
-    const oldDocument = nodeBase._ownerDocument;
     const newDocument = this._ownerDocument;
-    const documentChanged = oldDocument && newDocument && oldDocument !== newDocument;
-
-    if (documentChanged) {
-      const updateDocument = (n: any) => {
-        const prevDoc = n._ownerDocument;
+    if (node._ownerDocument && newDocument && node._ownerDocument !== newDocument) {
+      const adopt = (n: any) => {
+        const oldDocument = n._ownerDocument;
         n._ownerDocument = newDocument;
-        if (prevDoc && prevDoc !== newDocument && n.nodeType === 1 && typeof n.adoptedCallback === 'function') {
-          n.adoptedCallback(prevDoc, newDocument);
+        if (oldDocument && oldDocument !== newDocument && n.nodeType === ELEMENT_NODE && typeof n.adoptedCallback === 'function') {
+          n.adoptedCallback(oldDocument, newDocument);
         }
-        for (const c of n._childNodesInternal || []) updateDocument(c);
+        for (const c of n._childNodesInternal || []) adopt(c);
       };
-      updateDocument(nodeBase);
-    } else if (nodeBase._ownerDocument == null && newDocument != null) {
-      nodeBase._ownerDocument = newDocument;
+      adopt(node);
+    } else if (node._ownerDocument == null && newDocument != null) {
+      node._ownerDocument = newDocument;
     }
+  }
 
-    // Trigger connectedCallback recursively if connected to document
-    if (this.isConnected) {
-      // console.log('[DEBUG] appendChild: Parent is connected, triggering connectedCallback for:', nodeBase.constructor.name);
-      const ELEMENT_NODE = 1;
-      const triggerConnected = (n: any) => {
+  /** Upgrades custom elements and runs connectedCallback through a just-inserted subtree, if it is in a document. */
+  private _notifyConnected(node: NodeBase): void {
+    if (!this.isConnected) return;
+    const doc = this._ownerDocument as any;
+    const visit = (n: any) => {
+      if (n.nodeType === ELEMENT_NODE) {
         // Upgrade custom element if it was created inertly
-        if (n.nodeType === ELEMENT_NODE && n.tagName && n.tagName.includes('-') && n.constructor.name === 'HTMLElement') {
-          const customElements = (this._ownerDocument as any)?.defaultView?.customElements;
-          if (customElements && typeof customElements.upgrade === 'function') {
-            // console.log(`[DEBUG] UPGRADING inert element: ${n.tagName}`);
-            customElements.upgrade(n);
-          }
+        if (n.constructor.name === 'HTMLElement' && n.tagName?.includes('-')) {
+          doc?.defaultView?.customElements?.upgrade?.(n);
         }
-
-        if (n.nodeType === ELEMENT_NODE && typeof n.connectedCallback === 'function') {
-          // console.log('[DEBUG] appendChild: triggering connectedCallback for:', n.constructor.name);
-          const doc = this._ownerDocument as any;
-          if (doc && doc._isParsingHTML) {
+        if (typeof n.connectedCallback === 'function') {
+          if (doc?._isParsingHTML) {
             // HTML 문자열 파싱 중에는 DOM 트리에 부착만 하고 콜백은 파싱이 100% 끝나면 실행되도록 지연시킵니다!
             // 그래야 속성(attributes)이나 자식(childNodes)이 없는 상태에서 불리는 버그를 막을 수 있습니다.
-            if (!doc._connectedCallbackQueue) doc._connectedCallbackQueue = [];
-            doc._connectedCallbackQueue.push(() => n.connectedCallback());
+            (doc._connectedCallbackQueue ??= []).push(() => n.connectedCallback());
           } else {
             n.connectedCallback();
           }
         }
-        for (const c of n._childNodesInternal || []) triggerConnected(c);
-      };
-      triggerConnected(nodeBase);
-    } else {
-      // console.log('[DEBUG] appendChild: Parent is NOT connected, skipping connectedCallback');
-    }
-
-    return node;
+      }
+      for (const c of n._childNodesInternal || []) visit(c);
+    };
+    visit(node);
   }
 
   removeChild<T extends Node>(child: T): T {
@@ -441,18 +341,32 @@ export abstract class NodeBase implements Node {
       attributeName: null, attributeNamespace: null, oldValue: null,
     });
 
-    // Trigger disconnectedCallback recursively if it was connected
-    if (wasConnected) {
-      const triggerDisconnected = (n: any) => {
-        if (n.nodeType === 1 && typeof n.disconnectedCallback === 'function') {
-          n.disconnectedCallback();
-        }
-        for (const c of n._childNodesInternal || []) triggerDisconnected(c);
-      };
-      triggerDisconnected(childBase);
-    }
-
+    if (wasConnected) this._notifyDisconnected(childBase);
     return child;
+  }
+
+  /** Empties this node in one step (one mutation record), instead of shifting the child list once per child. */
+  protected _removeAllChildren(): void {
+    const removed = this._childNodesInternal;
+    if (removed.length === 0) return;
+    const wasConnected = this.isConnected;
+    for (const child of removed) {
+      adjustNodeIteratorsOnRemove(child);
+      addTransientObservers(child);
+    }
+    this._childNodesInternal = [];
+    for (const child of removed) child._parentNodeInternal = null;
+    if (hasRegisteredObservers()) queueMutation({
+      type: 'childList', target: this, addedNodes: [], removedNodes: removed,
+      previousSibling: null, nextSibling: null,
+      attributeName: null, attributeNamespace: null, oldValue: null,
+    });
+    if (wasConnected) for (const child of removed) this._notifyDisconnected(child);
+  }
+
+  private _notifyDisconnected(node: any): void {
+    if (node.nodeType === ELEMENT_NODE && typeof node.disconnectedCallback === 'function') node.disconnectedCallback();
+    for (const child of node._childNodesInternal || []) this._notifyDisconnected(child);
   }
 
   insertBefore<T extends Node>(node: T, child: Node | null): T {
@@ -464,134 +378,24 @@ export abstract class NodeBase implements Node {
     if (child === null) {
       return this.appendChild(node);
     }
-    const index = this._findChildIndex(childBase);
-    if (index === -1) {
+    if (this._findChildIndex(childBase) === -1) {
       throw new DOMException('Reference node not found', 'NotFoundError');
     }
+    if (nodeBase === childBase) return node; // already in place
 
-    // Handle DocumentFragment - move all its children
-    if (nodeBase.nodeType === DOCUMENT_FRAGMENT_NODE) {
-      const fragment = nodeBase as any;
-      const children = [...fragment._childNodesInternal]; // Copy array to avoid modification during iteration
-
-      let insertIndex = index;
-      for (const fragmentChild of children) {
-        // Remove from fragment
-        fragment.removeChild(fragmentChild);
-        // Insert at the current insert position
-        this._childNodesInternal.splice(insertIndex, 0, fragmentChild);
-        fragmentChild._parentNodeInternal = this;
-        fragmentChild._ownerDocument = this._ownerDocument;
-        // Increment insert index for next child to maintain order
-        insertIndex++;
-      }
-
-      // Trigger connectedCallback for fragment's children if parent is connected
-      if (this.isConnected) {
-        // console.log('[DEBUG] insertBefore: Parent is connected, triggering connectedCallback for fragment children');
-        const ELEMENT_NODE = 1;
-        const triggerConnected = (n: any) => {
-          // Upgrade custom element if it was created inertly
-          if (n.nodeType === ELEMENT_NODE && n.tagName && n.tagName.includes('-') && n.constructor.name === 'HTMLElement') {
-            const customElements = (this._ownerDocument as any)?.defaultView?.customElements;
-            if (customElements && typeof customElements.upgrade === 'function') {
-              // console.log(`[DEBUG] UPGRADING inert element: ${n.tagName}`);
-              customElements.upgrade(n);
-            }
-          }
-
-          if (n.nodeType === ELEMENT_NODE && typeof n.connectedCallback === 'function') {
-            // console.log('[DEBUG] triggering connectedCallback for:', n.constructor.name);
-            const doc = this._ownerDocument as any;
-            if (doc && doc._isParsingHTML) {
-              if (!doc._connectedCallbackQueue) doc._connectedCallbackQueue = [];
-              doc._connectedCallbackQueue.push(() => n.connectedCallback());
-            } else {
-              n.connectedCallback();
-            }
-          }
-          for (const c of n._childNodesInternal || []) triggerConnected(c);
-        };
-        for (const fragmentChild of children) {
-          // console.log('[DEBUG] Processing fragment child:', fragmentChild.constructor.name);
-          triggerConnected(fragmentChild);
-        }
-      } else {
-        // console.log('[DEBUG] insertBefore: Parent is NOT connected, skipping connectedCallback');
-      }
-
-      return node;
-    }
-
-    if (nodeBase._parentNodeInternal) {
-      nodeBase._parentNodeInternal.removeChild(nodeBase);
-    }
-
-    const prevSibling = index > 0 ? this._childNodesInternal[index - 1] : null;
-    const nextSibling = this._childNodesInternal[index] ?? null;
-    this._childNodesInternal.splice(index, 0, nodeBase);
-    nodeBase._parentNodeInternal = this;
-    if (hasRegisteredObservers()) queueMutation({
-      type: 'childList', target: this, addedNodes: [nodeBase], removedNodes: [],
-      previousSibling: prevSibling ?? null, nextSibling: nextSibling ?? null,
-      attributeName: null, attributeNamespace: null, oldValue: null,
-    });
-
-    // Update ownerDocument recursively and trigger adoptedCallback.
-    // Fast path: same-document inserts need no subtree walk.
-    const oldDocument = nodeBase._ownerDocument;
-    const newDocument = this._ownerDocument;
-    const documentChanged = oldDocument && newDocument && oldDocument !== newDocument;
-
-    if (documentChanged) {
-      const updateDocument = (n: any) => {
-        const prevDoc = n._ownerDocument;
-        n._ownerDocument = newDocument;
-        if (prevDoc && prevDoc !== newDocument && n.nodeType === 1 && typeof n.adoptedCallback === 'function') {
-          n.adoptedCallback(prevDoc, newDocument);
-        }
-        for (const c of n._childNodesInternal || []) updateDocument(c);
-      };
-      updateDocument(nodeBase);
-    } else if (nodeBase._ownerDocument == null && newDocument != null) {
-      nodeBase._ownerDocument = newDocument;
-    }
-
-    // Trigger connectedCallback recursively if connected to document
-    if (this.isConnected) {
-      // console.log('[DEBUG] insertBefore (non-fragment): Parent is connected, triggering connectedCallback for:', nodeBase.constructor.name);
-      const ELEMENT_NODE = 1;
-      const triggerConnected = (n: any) => {
-        // Upgrade custom element if it was created inertly
-        if (n.nodeType === ELEMENT_NODE && n.tagName && n.tagName.includes('-') && n.constructor.name === 'HTMLElement') {
-          const customElements = (this._ownerDocument as any)?.defaultView?.customElements;
-          if (customElements && typeof customElements.upgrade === 'function') {
-            // console.log(`[DEBUG] UPGRADING inert element: ${n.tagName}`);
-            customElements.upgrade(n);
-          }
-        }
-
-        if (n.nodeType === ELEMENT_NODE && typeof n.connectedCallback === 'function') {
-          // console.log('[DEBUG] insertBefore (non-fragment): triggering connectedCallback for:', n.constructor.name);
-          const doc = this._ownerDocument as any;
-          if (doc && doc._isParsingHTML) {
-            if (!doc._connectedCallbackQueue) doc._connectedCallbackQueue = [];
-            doc._connectedCallbackQueue.push(() => n.connectedCallback());
-          } else {
-            n.connectedCallback();
-          }
-        }
-        for (const c of n._childNodesInternal || []) triggerConnected(c);
-      };
-      triggerConnected(nodeBase);
-    } else {
-      // console.log('[DEBUG] insertBefore (non-fragment): Parent is NOT connected');
-    }
-
+    // A DocumentFragment moves its children: link them all, then run callbacks.
+    const isFragment = nodeBase.nodeType === DOCUMENT_FRAGMENT_NODE;
+    const nodes = isFragment ? [...nodeBase._childNodesInternal] : [nodeBase];
+    for (const n of nodes) n._parentNodeInternal?.removeChild(n);
+    // Looked up after the removals: moving a node within this parent shifts it.
+    let index = this._findChildIndex(childBase);
+    for (const n of nodes) this._link(n, index++);
+    for (const n of nodes) this._notifyConnected(n);
     return node;
   }
 
   replaceChild<T extends Node>(node: Node, child: T): T {
+    if ((node as Node) === child && this._findChildIndex(child as any) !== -1) return child;
     this.insertBefore(node, child);
     this.removeChild(child);
     return child;

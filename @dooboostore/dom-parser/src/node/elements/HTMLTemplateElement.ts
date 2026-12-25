@@ -34,12 +34,7 @@ export class HTMLTemplateElement extends HTMLElement {
    */
   set innerHTML(value: string) {
     // Clear existing content
-    while (this._content.childNodes.length > 0) {
-      const child = this._content.childNodes[0];
-      if (child) {
-        this._content.removeChild(child);
-      }
-    }
+    this._content.replaceChildren();
 
     // Parse HTML into content fragment
     if (value.trim()) {
@@ -58,7 +53,7 @@ export class HTMLTemplateElement extends HTMLElement {
       if (child && 'outerHTML' in child) {
         html += (child as any).outerHTML;
       } else if (child && child.nodeType === TEXT_NODE) {
-        html += (child as any).textContent || '';
+        html += this.escapeHTMLEntities((child as any).textContent || '');
       } else if (child && child.nodeType === 8) {
         // COMMENT_NODE
         html += `<!--${(child as any).textContent || ''}-->`;
@@ -84,6 +79,15 @@ export class HTMLTemplateElement extends HTMLElement {
     }
 
     return result;
+  }
+
+  /**
+   * Parsed markup lives in the content fragment, not in the child list.
+   */
+  cloneNode(deep?: boolean): any {
+    const clone = super.cloneNode(false);
+    if (deep) clone._content.appendChild(this._content.cloneNode(true));
+    return clone;
   }
 
   private _parseContentFromInnerHTML(): void {

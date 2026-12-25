@@ -1,5 +1,5 @@
 import { ELEMENT_NODE, TEXT_NODE, PROCESSING_INSTRUCTION_NODE, DOCUMENT_TYPE_NODE } from './Node';
-import { HTML_NAMESPACE, SVG_NAMESPACE, MATHML_NAMESPACE } from '../utils/namespaces';
+import { HTML_NAMESPACE, HTML_RAW_TEXT_TAGS, SVG_NAMESPACE, MATHML_NAMESPACE } from '../utils/namespaces';
 import { serializeProcessingInstruction } from './ProcessingInstruction';
 import { serializeDocumentType } from './DocumentType';
 
@@ -14,8 +14,8 @@ const VOID_TAGS = ['img', 'input', 'br', 'hr', 'meta', 'link', 'area', 'base', '
 
 function escapeText(str: string): string {
   // Same behavior as ElementBase.escapeHTMLEntities (kept byte-identical on purpose).
-  const entityMap: any = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  return String(str).replace(/[&<>"']/g, char => entityMap[char] || char);
+  const entityMap: any = { '\u00A0': '&nbsp;', '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(str).replace(/[&<>"'\u00A0]/g, char => entityMap[char] || char);
 }
 
 function escapeAttr(str: string): string {
@@ -54,14 +54,13 @@ function closeTag(element: any): string {
 }
 
 /**
- * Raw-text serialization applies only to HTML-namespace style/script.
+ * Raw-text serialization applies only to HTML-namespace style/script & co.
  * In foreign content (SVG/MathML) style/script are normal elements
  * (WHATWG parsing §13.2.5.54/§13.2.6.5): entities decode on parse and
  * must re-escape on serialize, or a literal `<` breaks out on reparse.
  */
 export function isHtmlRawTextParent(element: any): boolean {
-  const tag = String(element?.tagName ?? '').toLowerCase();
-  if (tag !== 'style' && tag !== 'script') return false;
+  if (!HTML_RAW_TEXT_TAGS.has(String(element?.tagName ?? '').toLowerCase())) return false;
   const ns = element?.namespaceURI ?? null;
   return ns === null || ns === undefined || ns === '' || ns === HTML_NAMESPACE;
 }

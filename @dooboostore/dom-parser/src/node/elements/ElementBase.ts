@@ -255,30 +255,13 @@ export abstract class ElementBase extends ParentNodeBase implements Element {
   }
 
   set innerText(value: string | null) {
-    // Clear all children and store the literal text.
-    // Escaping happens on serialization (innerHTML), not in storage.
-    // null clears (matches browsers); everything else is String()-coerced.
-    this._childNodesInternal = [];
-    if (value !== null) {
-      const stringValue = coerceNullableString(value);
-
-      const { TextBase } = ElementBase.dependencies;
-      if (TextBase) {
-        const textNode = new TextBase(stringValue, this._ownerDocument);
-        this._childNodesInternal.push(textNode);
-        (textNode as any)._parentNodeInternal = this;
-      }
-    }
+    // Stores the literal text; escaping happens on serialization (innerHTML).
+    this.textContent = value;
   }
 
   set innerHTML(value: string | null) {
     // Clear existing children
-    while (this._childNodesInternal.length > 0) {
-      const child = this._childNodesInternal[0];
-      if (child) {
-        this.removeChild(child);
-      }
-    }
+    this._removeAllChildren();
 
     // Parse HTML and create child nodes
     // null clears like browsers; everything else is String()-coerced
@@ -315,12 +298,7 @@ export abstract class ElementBase extends ParentNodeBase implements Element {
    * (closed ones stay inert elements, like browsers).
    */
   setHTMLUnsafe(html: string, _options?: any): void {
-    while (this._childNodesInternal.length > 0) {
-      const child = this._childNodesInternal[0];
-      if (child) {
-        this.removeChild(child);
-      }
-    }
+    this._removeAllChildren();
     const stringValue = String(html);
     if (!stringValue.trim()) return;
     const frag = (this._ownerDocument as any).createDocumentFragment();
@@ -416,7 +394,6 @@ export abstract class ElementBase extends ParentNodeBase implements Element {
     const ctx: HtmlParseContext = {
       ownerDocument: this._ownerDocument,
       decode: decodeHTMLEntities,
-      fixText: (s) => this.fixBrokenClosingTags(s),
       createText: (data) => (TextBase ? new TextBase(data, this._ownerDocument) : null),
       createComment: (data) => (Comment ? new Comment(data, this._ownerDocument) : null),
       createElement: (tagName, namespaceURI, options) =>
@@ -431,14 +408,9 @@ export abstract class ElementBase extends ParentNodeBase implements Element {
 
 
 
-  private fixBrokenClosingTags(text: string): string {
-    return text.replace(/\/(\w+)>/g, '</$1>');
-  }
-
-
   protected escapeHTMLEntities(str: string): string {
-    const entityMap: any = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-    return str.replace(/[&<>"']/g, char => entityMap[char] || char);
+    const entityMap: any = { '\u00A0': '&nbsp;', '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return str.replace(/[&<>"'\u00A0]/g, char => entityMap[char] || char);
   }
 
   /**
@@ -628,32 +600,13 @@ export abstract class ElementBase extends ParentNodeBase implements Element {
   }
 
   getElementsByClassName(classNames: string): HTMLCollectionOf<Element> {
-    const result: Element[] = [];
-    const classNameList = classNames.trim().split(/\s+/);
-    const hasAllClasses = (element: Element, classes: string[]): boolean => {
-      const elementClasses = element.className.trim().split(/\s+/);
-      return classes.every(cls => elementClasses.includes(cls));
-    };
-    const traverse = (node: any) => {
-      if (node.nodeType === ELEMENT_NODE && hasAllClasses(node as Element, classNameList)) result.push(node as Element);
-      for (let i = 0; i < node.childNodes.length; i++) traverse(node.childNodes[i]);
-    };
-    for (let i = 0; i < this.childNodes.length; i++) traverse(this.childNodes[i]);
     // @ts-ignore
-    return new HTMLCollectionOfImp(result);
+    return new HTMLCollectionOfImp(this._collectByClassName(classNames));
   }
 
   getElementsByTagName(qualifiedName: string): HTMLCollection {
-    const result: Element[] = [];
-    const tagName = qualifiedName.toLowerCase();
-    const isWildcard = tagName === '*';
-    const traverse = (node: any) => {
-      if (node.nodeType === ELEMENT_NODE && (isWildcard || node.localName === tagName)) result.push(node as Element);
-      for (let i = 0; i < node.childNodes.length; i++) traverse(node.childNodes[i]);
-    };
-    for (let i = 0; i < this.childNodes.length; i++) traverse(this.childNodes[i]);
     // @ts-ignore
-    return new HTMLCollectionImp(result);
+    return new HTMLCollectionImp(this._collectByTagName(qualifiedName));
   }
   getElementsByTagNameNS(_ns: string | null, localName: string): any {
     return this.getElementsByTagName(localName);

@@ -135,6 +135,13 @@ export class LocationBase implements Location {
     this.assign(url);
   }
 
+  /** pushState/replaceState/traversal: changes the URL and reports it, without a hashchange event. */
+  updateFromHistory(url: string): void {
+    const oldHref = this._href;
+    this.parseUrl(url);
+    if (this._href !== oldHref) this._urlChangeCallback?.(this._href);
+  }
+
   reload(_forcedReload?: boolean): void {}
 
   toString(): string {

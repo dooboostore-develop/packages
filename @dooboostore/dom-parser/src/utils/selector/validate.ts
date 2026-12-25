@@ -1,4 +1,4 @@
-import { splitTopLevel, splitCombinators, splitCompound, splitPseudo } from './parse';
+import { splitTopLevel, splitCombinators, splitCompound, splitPseudo, parseAttribute } from './parse';
 
 /**
  * Strict selector syntax validation for the PUBLIC entry points
@@ -66,8 +66,6 @@ function assertBalanced(selector: string): void {
   if (bracket !== 0) throw new SyntaxErrorDOMException(`Unbalanced '[', in selector '${selector}'.`);
 }
 
-const ATTR_RE = /^([^=!*^$~|]+)(?:([=!*^$~|]+)(['"]?)([^'"]*)\3)?$/;
-
 function assertValidCompound(compound: string, selector: string): void {
   const trimmed = compound.trim();
   if (!trimmed) throw new SyntaxErrorDOMException(`Empty selector in '${selector}'.`);
@@ -108,13 +106,10 @@ function assertValidCompound(compound: string, selector: string): void {
       continue;
     }
     if (c.startsWith('[')) {
-      const inner = c.slice(1, -1);
-      const modStripped = inner.replace(/\s+[iIsS]$/, '');
-      const attrMatch = ATTR_RE.exec(modStripped);
-      if (!attrMatch) throw new SyntaxErrorDOMException(`Invalid attribute selector '${selector}'.`);
+      const attr = parseAttribute(c.slice(1, -1));
       // '[a=]' and '[a=""]' differ: an unquoted empty value is a syntax
       // error in browsers, a quoted one is a valid empty-string match.
-      if (attrMatch[2] && !attrMatch[3] && attrMatch[4] === '') {
+      if (!attr || (attr.operator && !attr.quoted && attr.value === '')) {
         throw new SyntaxErrorDOMException(`Invalid attribute selector '${selector}'.`);
       }
       continue;

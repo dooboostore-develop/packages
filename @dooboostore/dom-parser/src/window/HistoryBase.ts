@@ -6,8 +6,8 @@ export class HistoryBase implements History {
   scrollRestoration: ScrollRestoration = 'auto';
 
   private window: Window;
-  private historyStack: Array<{ state: any; title: string; url?: string }> = [];
-  private currentIndex: number = -1;
+  private historyStack: Array<{ state: any; title: string; url?: string }> = [{ state: null, title: '' }]; // the page as loaded
+  private currentIndex: number = 0;
 
   constructor(window: Window) {
     this.window = window;
@@ -22,18 +22,19 @@ export class HistoryBase implements History {
   }
 
   go(delta?: number): void {
-    if (!delta || this.historyStack.length === 0) return;
+    if (!delta) return;
     const newIndex = this.currentIndex + delta;
     if (newIndex >= 0 && newIndex < this.historyStack.length) {
       // bfcache 시뮬레이션: pagehide(persisted=true) → popstate → pageshow(persisted=true)
       this.window.dispatchEvent(this._createPageTransitionEvent('pagehide', true));
 
+      this.rememberUrl();
       this.currentIndex = newIndex;
       const entry = this.historyStack[this.currentIndex];
       this.state = entry.state;
 
       if (entry.url) {
-        (this.window.location as unknown as LocationBase).parseUrl(entry.url);
+        (this.window.location as unknown as LocationBase).updateFromHistory(entry.url);
       }
 
       this.window.dispatchEvent({
@@ -49,6 +50,7 @@ export class HistoryBase implements History {
   }
 
   pushState(data: any, title: string, url?: string | URL | null): void {
+    this.rememberUrl();
     this.historyStack = this.historyStack.slice(0, this.currentIndex + 1);
     const urlStr = url != null ? String(url) : undefined;
     this.historyStack.push({ state: data, title, url: urlStr });
@@ -57,26 +59,23 @@ export class HistoryBase implements History {
     this.length = this.historyStack.length;
 
     if (urlStr) {
-      // href setter를 통해 처리 → urlChangeCallback/hashChangeCallback 자동 호출
-      (this.window.location as unknown as LocationBase).parseUrl(urlStr);
+      (this.window.location as unknown as LocationBase).updateFromHistory(urlStr);
     }
   }
 
   replaceState(data: any, title: string, url?: string | URL | null): void {
     const urlStr = url != null ? String(url) : undefined;
-    if (this.currentIndex >= 0 && this.currentIndex < this.historyStack.length) {
-      this.historyStack[this.currentIndex] = { state: data, title, url: urlStr };
-    } else {
-      this.historyStack = [{ state: data, title, url: urlStr }];
-      this.currentIndex = 0;
-      this.length = 1;
-    }
+    this.historyStack[this.currentIndex] = { state: data, title, url: urlStr };
     this.state = data;
 
     if (urlStr) {
-      // href setter를 통해 처리 → urlChangeCallback/hashChangeCallback 자동 호출
-      (this.window.location as unknown as LocationBase).parseUrl(urlStr);
+      (this.window.location as unknown as LocationBase).updateFromHistory(urlStr);
     }
+  }
+
+  /** Entries without a URL of their own (the loaded page, pushState without url) keep the one they were left at. */
+  private rememberUrl(): void {
+    this.historyStack[this.currentIndex].url ??= this.window.location.href;
   }
 
   private _createPageTransitionEvent(type: 'pageshow' | 'pagehide', persisted: boolean): any {

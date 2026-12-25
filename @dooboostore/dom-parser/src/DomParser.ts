@@ -7,7 +7,7 @@ import { WindowBase } from './window/WindowBase';
 import { ElementBase } from './node/elements/ElementBase';
 import { ElementFactory } from './factory/ElementFactory';
 import { elementNamespaceForTag, childNamespaceForElement } from './utils/namespaces';
-import { parseNodes as parseSharedNodes, decodeHTMLEntities, type HtmlParseContext } from './parser';
+import { parseNodes as parseSharedNodes, decodeHTMLEntities, startsWithHtmlTag, type HtmlParseContext } from './parser';
 
 // Inject dependencies into ElementBase to break circular references
 // without using 'require' or 'global' injection magic.
@@ -93,18 +93,8 @@ export class DomParser {
   private clearDocument(): void {
     if (!this._document) return;
 
-    // Clear document body and head content while preserving structure
-    if (this._document.head) {
-      while (this._document.head.firstChild) {
-        this._document.head.removeChild(this._document.head.firstChild);
-      }
-    }
-
-    if (this._document.body) {
-      while (this._document.body.firstChild) {
-        this._document.body.removeChild(this._document.body.firstChild);
-      }
-    }
+    // Everything goes, <html> and doctype included: the new HTML brings its own.
+    this._document.replaceChildren();
   }
 
   parseHTML(html: string): void {
@@ -115,7 +105,7 @@ export class DomParser {
     // Ensure basic HTML structure if input is empty or lacks it
     if (!html.trim()) {
       html = '<html><head></head><body></body></html>';
-    } else if (!/<html/i.test(html)) {
+    } else if (!startsWithHtmlTag(html)) {
       // If it's just a fragment, we still need html/head/body for a full document
       // but only if it's not explicitly intended to be a fragment?
       // Actually, standard DOMParser.parseFromString always creates them.

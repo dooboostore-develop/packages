@@ -48,6 +48,15 @@ export class Comment extends ChildNodeBase {
     return this._data.length;
   }
 
+  // NodeBase keeps its own copy of the value; the data here is the real one.
+  get nodeValue(): string | null {
+    return this.data;
+  }
+
+  set nodeValue(value: string | null) {
+    this.data = value ?? '';
+  }
+
   get textContent(): string | null {
     return this._data;
   }

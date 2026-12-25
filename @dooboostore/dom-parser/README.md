@@ -463,6 +463,8 @@ function sanitizeHtml(html: string): string {
 }
 ```
 
+> This is a cleanup example, not a security boundary. The parser does not rebuild the tree exactly like a browser (implied end tags, SVG/MathML breakouts), so use a dedicated sanitizer such as DOMPurify for untrusted HTML.
+
 ---
 
 ## 🚀 Advanced Features

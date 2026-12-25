@@ -3,13 +3,7 @@ import { splitCombinators } from './parse';
 import { cssUnescape } from './parse';
 import {
     isInputElement,
-    isFirstChild,
-    isLastChild,
-    getChildIndex,
-    getChildIndexOfType,
-    getChildIndexFromEnd,
-    getChildIndexOfTypeFromEnd,
-    getElementSiblingCount,
+    positionOf,
     matchesNth,
     isReadWrite,
     rangeState,
@@ -141,6 +135,8 @@ export class AnyMatcher implements SelectorMatcher {
  * only among siblings matching S (1-based, from the start or the end).
  */
 export class NthChildOfMatcher implements SelectorMatcher {
+    /** query (its `positions` map) -> parent -> matching sibling -> index */
+    private readonly numbered = new WeakMap<object, Map<any, Map<any, number>>>();
     constructor(
         private readonly anb: string,
         private readonly filter: SelectorMatcher,
@@ -149,21 +145,28 @@ export class NthChildOfMatcher implements SelectorMatcher {
     matches(element: any, ctx: SelectorContext): boolean {
         const parent = element ? element.parentNode : null;
         if (!parent) return false;
-        const siblings = parent._childNodesInternal || parent.childNodes || [];
-        const matching: any[] = [];
-        for (let i = 0; i < siblings.length; i++) {
-            const node = siblings[i];
-            if (node && node.nodeType === 1) {
+        // Inside :has() the filter depends on the anchor, so nothing is shared there.
+        const shared = ctx.positions && ctx.hasBoundary === undefined ? ctx.positions : undefined;
+        let byParent = shared && this.numbered.get(shared);
+        let matching = byParent?.get(parent);
+        if (!matching) {
+            matching = new Map();
+            for (const node of parent._childNodesInternal || parent.childNodes || []) {
+                if (node?.nodeType !== 1) continue;
                 try {
-                    if (this.filter.matches(node, ctx)) matching.push(node);
+                    if (this.filter.matches(node, ctx)) matching.set(node, matching.size);
                 } catch {
                     // Forgiving: unmatchable siblings are skipped.
                 }
             }
+            if (shared) {
+                if (!byParent) this.numbered.set(shared, (byParent = new Map()));
+                byParent.set(parent, matching);
+            }
         }
-        const index = matching.indexOf(element);
-        if (index === -1) return false;
-        const position = this.fromEnd ? matching.length - 1 - index : index;
+        const index = matching.get(element);
+        if (index === undefined) return false;
+        const position = this.fromEnd ? matching.size - 1 - index : index;
         return matchesNth(position, this.anb);
     }
 }
@@ -219,13 +222,8 @@ export class HasMatcher implements SelectorMatcher {
         if (leading !== '+' && leading !== '~') {
             return [...children];
         }
-        const roots: any[] = [];
-        let sibling = element.nextSibling;
-        while (sibling) {
-            if (sibling.nodeType === 1) roots.push(sibling);
-            sibling = sibling.nextSibling;
-        }
-        return roots;
+        const siblings: any[] = Array.from(element.parentNode?._childNodesInternal ?? element.parentNode?.childNodes ?? []);
+        return siblings.slice(siblings.indexOf(element) + 1).filter(n => n.nodeType === 1);
     }
 }
 
@@ -309,42 +307,44 @@ export class PseudoMatcher implements SelectorMatcher {
 
             case 'first':
             case 'first-child':
-                return isFirstChild(element);
+                return positionOf(element, ctx).index === 0;
 
             case 'last':
-            case 'last-child':
-                return isLastChild(element);
+            case 'last-child': {
+                const { index, count } = positionOf(element, ctx);
+                return index !== -1 && index === count - 1;
+            }
 
             case 'even':
-                return getChildIndex(element) % 2 === 0;
+                return positionOf(element, ctx).index % 2 === 0;
 
             case 'odd':
-                return getChildIndex(element) % 2 === 1;
+                return positionOf(element, ctx).index % 2 === 1;
 
             case 'nth-child':
                 if (pseudoParam) {
-                    return matchesNth(getChildIndex(element), pseudoParam);
+                    return matchesNth(positionOf(element, ctx).index, pseudoParam);
                 }
                 return false;
 
             case 'eq':
                 if (pseudoParam) {
                     const n = parseInt(pseudoParam, 10);
-                    return getChildIndex(element) === n;
+                    return positionOf(element, ctx).index === n;
                 }
                 return false;
 
             case 'gt':
                 if (pseudoParam) {
                     const n = parseInt(pseudoParam, 10);
-                    return getChildIndex(element) > n;
+                    return positionOf(element, ctx).index > n;
                 }
                 return false;
 
             case 'lt':
                 if (pseudoParam) {
                     const n = parseInt(pseudoParam, 10);
-                    return getChildIndex(element) < n;
+                    return positionOf(element, ctx).index < n;
                 }
                 return false;
 
@@ -365,27 +365,31 @@ export class PseudoMatcher implements SelectorMatcher {
 
             case 'nth-of-type':
                 if (pseudoParam) {
-                    return matchesNth(getChildIndexOfType(element), pseudoParam);
+                    return matchesNth(positionOf(element, ctx).typeIndex, pseudoParam);
                 }
                 return false;
 
             case 'nth-last-child':
                 if (pseudoParam) {
-                    return matchesNth(getChildIndexFromEnd(element), pseudoParam);
+                    const { index, count } = positionOf(element, ctx);
+                    return index !== -1 && matchesNth(count - 1 - index, pseudoParam);
                 }
                 return false;
 
             case 'nth-last-of-type':
                 if (pseudoParam) {
-                    return matchesNth(getChildIndexOfTypeFromEnd(element), pseudoParam);
+                    const { typeIndex, typeCount } = positionOf(element, ctx);
+                    return typeIndex !== -1 && matchesNth(typeCount - 1 - typeIndex, pseudoParam);
                 }
                 return false;
 
             case 'first-of-type':
-                return getChildIndexOfType(element) === 0;
+                return positionOf(element, ctx).typeIndex === 0;
 
-            case 'last-of-type':
-                return getChildIndexOfTypeFromEnd(element) === 0;
+            case 'last-of-type': {
+                const { typeIndex, typeCount } = positionOf(element, ctx);
+                return typeIndex !== -1 && typeIndex === typeCount - 1;
+            }
 
             case 'empty': {
                 for (const child of (element as any).childNodes ?? []) {
@@ -400,10 +404,10 @@ export class PseudoMatcher implements SelectorMatcher {
                 return (element as any).ownerDocument?.documentElement === element;
 
             case 'only-child':
-                return getChildIndex(element) === 0 && getElementSiblingCount(element) === 1;
+                return positionOf(element, ctx).count === 1;
 
             case 'only-of-type':
-                return getChildIndexOfType(element) === 0 && getChildIndexOfTypeFromEnd(element) === 0;
+                return positionOf(element, ctx).typeCount === 1;
 
             case 'lang': {
                 if (!pseudoParam) return false;

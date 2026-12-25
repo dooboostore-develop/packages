@@ -41,8 +41,7 @@ export class DocumentFragmentBase extends ParentNodeBase implements DocumentFrag
     querySelector<E extends Element = Element>(selectors: string): E | null;
     querySelector(selectors: string): Element | null;
     querySelector(selectors: string): Element | null {
-        const elements = this.querySelectorAll(selectors);
-        return elements.length > 0 ? elements.item(0) : null;
+        return super.querySelector(selectors);
     }
 
     /**
@@ -62,8 +61,7 @@ export class DocumentFragmentBase extends ParentNodeBase implements DocumentFrag
      * Returns the Element within the DocumentFragment that has the specified ID.
      */
     getElementById(elementId: string): HTMLElement | null {
-        const element = this.querySelector(`#${elementId}`);
-        return element as HTMLElement | null;
+        return this._findById(elementId) as HTMLElement | null;
     }
 
     /**

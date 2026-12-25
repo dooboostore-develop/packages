@@ -256,9 +256,9 @@ describe('Template Element Support', () => {
 
         // Verify innerHTML preserves order
         const innerHTML = template.innerHTML;
-        assert.ok(innerHTML.indexOf('<!-- Start -->') < innerHTML.indexOf('<h3>'), 'Start marker should come before header');
+        assert.ok(innerHTML.indexOf('&lt;!-- Start --&gt;') < innerHTML.indexOf('<h3>'), 'Start marker should come before header');
         assert.ok(innerHTML.indexOf('</h3>') < innerHTML.indexOf('<p>'), 'Header should come before paragraph');
-        assert.ok(innerHTML.indexOf('</p>') < innerHTML.indexOf('<!-- End -->'), 'Paragraph should come before end marker');
+        assert.ok(innerHTML.indexOf('</p>') < innerHTML.indexOf('&lt;!-- End --&gt;'), 'Paragraph should come before end marker');
 
         console.log('✅ Template content append() with mixed nodes works');
     });
@@ -1032,8 +1032,8 @@ describe('Template Element Support', () => {
 
         // Verify watchers in comments
         const innerHTML = template.innerHTML;
-        assert.ok(innerHTML.includes('{{! watch: firstName -> updateFullName }}'), 'Should contain firstName watcher');
-        assert.ok(innerHTML.includes('{{! watch: count -> logCountChange }}'), 'Should contain count watcher');
+        assert.ok(innerHTML.includes('{{! watch: firstName -&gt; updateFullName }}'), 'Should contain firstName watcher');
+        assert.ok(innerHTML.includes('{{! watch: count -&gt; logCountChange }}'), 'Should contain count watcher');
 
         console.log('✅ Template content with reactive patterns works');
     });

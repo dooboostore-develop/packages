@@ -37,12 +37,7 @@ export class ShadowRootBase extends DocumentFragmentBase implements ShadowRoot {
   }
 
   setHTMLUnsafe(html: string): void {
-    while (this._childNodesInternal.length > 0) {
-      const child = this._childNodesInternal[0];
-      if (child) {
-        this.removeChild(child as unknown as Node);
-      }
-    }
+    this._removeAllChildren();
     const stringValue = String(html);
     if (!stringValue.trim()) return;
     const frag = (this._ownerDocument as any).createDocumentFragment();
@@ -99,12 +94,7 @@ export class ShadowRootBase extends DocumentFragmentBase implements ShadowRoot {
 
   set innerHTML(value: string) {
     // Clear existing children
-    while (this._childNodesInternal.length > 0) {
-      const child = this._childNodesInternal[0];
-      if (child) {
-        this.removeChild(child as unknown as Node);
-      }
-    }
+    this._removeAllChildren();
 
     // Parse HTML and create child nodes
     // null clears (matches browsers); everything else is String()-coerced

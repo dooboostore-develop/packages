@@ -138,8 +138,10 @@ export class WindowBase implements Window {
     constructor(public type: string) {}
   };
   CustomEvent = class CustomEvent extends this.Event {
-    constructor(type: string, public detail: any) {
+    detail: any;
+    constructor(type: string, init?: { detail?: any }) {
       super(type);
+      this.detail = init?.detail ?? null;
     }
   };
 
