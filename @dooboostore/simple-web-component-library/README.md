@@ -235,7 +235,7 @@ Rows over a number range with spans on them and one movable head. What the numbe
 
 The data stays yours. Pulling an edge of the selected span asks `canChange`, then says `span-change`; the span itself moves only when you set the new values, so undo is yours too. Setting an attribute or a property never dispatches an event.
 
-Host attributes: `min`, `max` (default `0`, `100`), `value` (the head), `step` (arrow keys, default `1`).
+Host attributes: `min`, `max` (default `0`, `100`), `value` (the head), `step` (arrow keys, default `1`), in any order. It is a `slider` for screen readers: give it a name with `aria-label`.
 
 Child elements:
 

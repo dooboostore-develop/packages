@@ -109,12 +109,13 @@ export default (w: Window): TimeLineCtor => {
     set states(v: TimeLineStates) { this._states = v; this.redraw(); }
     get selected() { return this._selected; }
     set selected(v: string | null) { if (v !== this._selected) { this._selected = v; this.redraw(); } }
-    get value() { return this._value; }
+    /** inside min … max; what was set is kept, so it does not matter whether value or max comes first */
+    get value() { return Math.min(this._max, Math.max(this._min, this._value)); }
     set value(v: number) {
       if (!Number.isFinite(v)) return;
-      this._value = Math.min(this._max, Math.max(this._min, v));
-      const size = this.to - this.from;
-      if (!this.scrubbing && (this._value < this.from || this._value > this.to)) this.look(this._value - size * 0.05, size);
+      this._value = v;
+      const { value } = this, size = this.to - this.from;
+      if (!this.scrubbing && (value < this.from || value > this.to)) this.look(value - size * 0.05, size);
       this.moveHead();
     }
 
@@ -149,6 +150,7 @@ export default (w: Window): TimeLineCtor => {
     ready() {
       if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
       this.setAttribute('role', 'slider');
+      this.range();
       this.collect();
       this.labels();
       this.redraw();
@@ -181,8 +183,14 @@ export default (w: Window): TimeLineCtor => {
       });
     }
 
+    private range() {
+      if (!this.head) return;
+      this.setAttribute('aria-valuemin', String(this._min));
+      this.setAttribute('aria-valuemax', String(this._max));
+    }
+
     // ── range on screen ──
-    private lookAtAll() { this.from = this._min; this.to = this._max; this.value = this._value; this.redraw(); }
+    private lookAtAll() { this.from = this._min; this.to = this._max; this.value = this._value; this.range(); this.redraw(); }
 
     private look(from: number, size: number) {
       [this.from, this.to] = clampView(from, size, this._min, this._max, this._step * 10);
@@ -194,7 +202,7 @@ export default (w: Window): TimeLineCtor => {
       this.look(at - ((at - this.from) / (this.to - this.from)) * size, size);
     }
 
-    zoom(factor: number) { this.zoomAt(factor, this._value); }
+    zoom(factor: number) { this.zoomAt(factor, this.value); }
 
     private get width() { return this.canvas?.clientWidth || 1; }
     private x(value: number) { return ((value - this.from) / (this.to - this.from || 1)) * this.width; }
@@ -209,9 +217,9 @@ export default (w: Window): TimeLineCtor => {
 
     private moveHead() {
       if (!this.head) return;
-      this.head.style.transform = `translateX(${this.x(this._value)}px)`;
-      this.setAttribute('aria-valuenow', String(this._value));
-      this.setAttribute('aria-valuetext', this.formatTick(this._value));
+      this.head.style.transform = `translateX(${this.x(this.value)}px)`;
+      this.setAttribute('aria-valuenow', String(this.value));
+      this.setAttribute('aria-valuetext', this.formatTick(this.value));
     }
 
     private draw() {
@@ -302,7 +310,14 @@ export default (w: Window): TimeLineCtor => {
       const { x, y } = this.place(e);
       this.canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, x);
-      if (this.pointers.size > 1) { this.pinched = true; this.edge = null; this.scrubbing = false; this.redraw(); return; }
+      if (this.pointers.size > 1) {
+        if (this.scrubbing) this.emit('change', { value: this.value }); // the head was let go for the pinch
+        this.pinched = true;
+        this.edge = null;
+        this.scrubbing = false;
+        this.redraw();
+        return;
+      }
       const hit = this.spanAt(x, y, e.pointerType === 'mouse' ? 6 : 16);
       if (hit?.side) { this.edge = { span: hit.span, side: hit.side, start: hit.span.start, end: hit.span.end }; return; }
       if (hit && hit.span.id !== this._selected) { this.selected = hit.span.id; this.emit('span-select', { id: hit.span.id }); }
@@ -345,14 +360,14 @@ export default (w: Window): TimeLineCtor => {
       this.edge = null;
       this.scrubbing = false;
       if (!this.pointers.size) this.pinched = false;
-      if (scrubbing) this.emit('change', { value: this._value });
+      if (scrubbing) this.emit('change', { value: this.value });
       if (!edge) return;
       this.redraw();
       const { span, start, end } = edge;
       if (keep && (start !== span.start || end !== span.end)) this.emit('span-change', { id: span.id, start, end, previous: { start: span.start, end: span.end } });
     }
 
-    private scrub(x: number) { this.value = this.at(Math.min(this.width, Math.max(0, x))); this.emit('input', { value: this._value }); }
+    private scrub(x: number) { this.value = this.at(Math.min(this.width, Math.max(0, x))); this.emit('input', { value: this.value }); }
 
     @event('#view', 'wheel', { root: 'shadow' })
     onWheel(e: WheelEvent) {
@@ -365,12 +380,12 @@ export default (w: Window): TimeLineCtor => {
 
     @event('keydown', { root: 'light' })
     onKey(e: KeyboardEvent) {
-      const move = ({ ArrowLeft: this._value - this._step, ArrowRight: this._value + this._step, Home: this._min, End: this._max } as Record<string, number>)[e.key];
+      const move = ({ ArrowLeft: this.value - this._step, ArrowRight: this.value + this._step, Home: this._min, End: this._max } as Record<string, number>)[e.key];
       if (move === undefined || e.defaultPrevented) return;
       e.preventDefault();
       this.value = move;
-      this.emit('input', { value: this._value });
-      this.emit('change', { value: this._value });
+      this.emit('input', { value: this.value });
+      this.emit('change', { value: this.value });
     }
 
     private emit(type: string, detail: object) { this.dispatchEvent(new (w as any).CustomEvent(type, { bubbles: true, composed: true, detail })); }
