@@ -66,7 +66,7 @@ export function subscribeSwcAppRouteChange(targetOrOptions?: any, propertyKeyOrC
   // 직접 데코레이터로 사용된 경우 (괄호 없음): @subscribeSwcAppRouteChange
   // propertyKey가 string | symbol이고 descriptor가 있으면 직접 사용
   if (propertyKeyOrConfig && (typeof propertyKeyOrConfig === 'string' || typeof propertyKeyOrConfig === 'symbol')) {
-    return createSubscribeSwcAppRouteChange({})(targetOrOptions, propertyKeyOrConfig, descriptor);
+    return createSubscribeSwcAppRouteChange({})(targetOrOptions, propertyKeyOrConfig, descriptor as PropertyDescriptor);
   }
 
   // 함수로 호출된 경우 (인자 있음): @subscribeSwcAppRouteChange('/path')

@@ -1,13 +1,13 @@
 # 🛍️ simple-web-component Example / Test App
 
-A small e-commerce SPA built with **@dooboostore/simple-web-component**, doubling as a **live test bed** for the framework's decorators — routing, DI, events (including delegation), timers, slots, and the RxJS-style event operators.
+A small e-commerce SPA built with **@dooboostore/simple-web-component**, doubling as a **live test bed** for the framework's decorators — routing, DI, events (including delegation), timers, and the RxJS-style event operators.
 
 ## Features
 
 - ✅ Route-driven SPA via a single `RootRouter` (`@subscribeSwcAppRouteChange`)
 - ✅ Dependency Injection via `@dooboostore/simple-boot`'s `@Inject`, mixed with SWC's own parameter decorators
 - ✅ Event-driven navigation via custom events (`@emitCustomEvent` / `on-navigate`)
-- ✅ Live test pages for: timers/animation frames, slots, RxJS-style event operators, event delegation, and order-independent parameter injection
+- ✅ Live test pages for: timers/animation frames, RxJS-style event operators, event delegation, and order-independent parameter injection
 - ✅ Zero hidden magic: explicit decorators, `@elementDefine` factories, clear control flow
 
 ## Project Structure
@@ -26,11 +26,10 @@ src/
 │   ├── HomePage.ts / CartPage.ts / CheckoutPage.ts / OrdersPage.ts
 │   ├── ProductPage.ts       # @attribute('product-id')
 │   ├── TimerTestPage.ts          # @setInterval / @setTimeout / @requestAnimationFrame
-│   ├── SlotTestPage.ts           # slot decorators (@appendHtmlSlot/...) + <!--[[ id ]]--> template directive
 │   ├── RxjsOperatorsTestPage.ts  # @addEventListener debounceTime/throttleTime/distinctUntilChanged/filter
 │   ├── EventDelegateTestPage.ts  # delegate:true (bubbling) vs delegate:'mutation'
 │   ├── LifecycleParamTestPage.ts # @eventObject/@matchedElement/@hostSet/... parameter decorators
-│   ├── AroundStateTestPage.ts    # @around (methods/async/fields) + @state instance isolation
+│   ├── AroundTestPage.ts    # @around (methods/async/fields)
 │   ├── BeforeFilterReturnTestPage.ts # async filter, before hook, @eventBeforeReturn
 │   ├── ObserverHooksTestPage.ts  # observer/changedAttribute/timer filter/before/finally + *BeforeReturn
 │   └── MessageSubjectTestPage.ts # @subscribeSwcAppMessage(type, { subject }) live/behavior/replay
@@ -117,7 +116,7 @@ class RootRouter extends w.HTMLElement {
 
   // also: a '/hook-guard-test' route and a 'hooktest' message subscriber that exercise async filter/before/finally
 
-  @subscribeSwcAppRouteChange(['', '/', '/product/{id}', '/cart', '/checkout', '/orders', '/timer-test', '/slot-test', '/rxjs-operators-test', '/event-delegate-test', '/lifecycle-param-test', '/around-state-test', '/before-filter-return-test', '/observer-hooks-test', '/message-subject-test'])
+  @subscribeSwcAppRouteChange(['', '/', '/product/{id}', '/cart', '/checkout', '/orders', '/timer-test', '/rxjs-operators-test', '/event-delegate-test', '/lifecycle-param-test', '/around-test', '/before-filter-return-test', '/observer-hooks-test', '/message-subject-test'])
   @innerHtmlLight
   routeChanged(routerPathSet: RouterEventType) {
     if (['', '/'].includes(routerPathSet.path)) return `<swc-example-commerce-home-page/>`;
@@ -206,11 +205,10 @@ Beyond the storefront pages, this app doubles as a live test bed for framework f
 | Route | Page | Demonstrates |
 |---|---|---|
 | `/timer-test` | `TimerTestPage.ts` | `@setInterval` / `@setTimeout` / `@requestAnimationFrame` — `type: 'onConnected'` vs `'returnValue'` modes, `parameter`/`created` callbacks, `valueKey` fallback, and safe stacking with `@applyNode` regardless of decorator order. |
-| `/slot-test` | `SlotTestPage.ts` | The `@applySlot` family (`@appendHtmlSlot`/`@replaceChildrenTextSlot`/`@clearSlot`) using the `<!--[[ id ]]-->` template directive — the declarative way to embed a slot marker (`SwcUtils.projectProcessHtml` converts it automatically; no manual `NodeSlot` construction needed). |
 | `/rxjs-operators-test` | `RxjsOperatorsTestPage.ts` | `@addEventListener`'s RxJS-style options: `debounceTime`, `throttleTime`, `distinctUntilChanged`, `filter`. Includes the gotcha that `debounceTime`/`throttleTime` defer processing past the point where a shadow-crossing event's `.target` is still reliable — read live DOM state instead of the event inside a delayed handler. |
 | `/event-delegate-test` | `EventDelegateTestPage.ts` | `eventDelegateLight`/`eventDelegateShadow` (`delegate: true`, bubbling-based — one listener, catches elements added *after* connect with zero rebinding, but only for bubbling events) vs `eventMutation` (`delegate: 'mutation'`, MutationObserver-based — binds directly per element, so it also covers non-bubbling events like `focus`). |
 | `/lifecycle-param-test` | `LifecycleParamTestPage.ts` | The order-independent parameter decorators (below), including mixing `@dooboostore/simple-boot`'s `@Inject` with SWC's own `@hostSet`/`@helperHostSet`/`@helperSet` on the *same* method, and route-change / app-message subscribers receiving their payload via `@swcAppRouterEvent` / `@swcAppMessage`. |
-| `/around-state-test` | `AroundStateTestPage.ts` | `@around` on methods (before/after, async) and on initialized fields, plus `@state` isolation between two instances of the same child. Self-checks on connect; a button re-runs it. |
+| `/around-test` | `AroundTestPage.ts` | `@around` on methods (before/after, async) and on initialized fields. Self-checks on connect; a button re-runs it. |
 | `/before-filter-return-test` | `BeforeFilterReturnTestPage.ts` | Async `filter` (awaited `Promise<boolean>` gating), the `before` hook (awaited right before the handler), `@eventBeforeReturn` (injects the `before` hook's return value), and `finally`. |
 | `/observer-hooks-test` | `ObserverHooksTestPage.ts` | Async `filter`/`before`/`finally` and the `@xxxBeforeReturn` parameters for `@mutationObserver`, `@resizeObserver`, `@changedAttribute`, `@setInterval`/`@setTimeout` (`type: 'onConnected'`). Logs go to `window.__obs[kind]`. |
 | `/message-subject-test` | `MessageSubjectTestPage.ts` | `@subscribeSwcAppMessage(type, { subject })`: `behavior` (late subscribers get the last message), `replay` (late subscribers get the whole buffer in order), unset (live only). |

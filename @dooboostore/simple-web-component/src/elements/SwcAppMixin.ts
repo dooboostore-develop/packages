@@ -108,7 +108,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
      * Safari polyfill에서는 자식부터 만들어지고 부모가 만들어지므로
      * 부모가 자식들을 강제로 등록해주는 형태로 처리
      */
-    _connected_safari_and_standby = [];
+    _connected_safari_and_standby: HTMLElement[] = [];
     // connect() 전에 붙은 자식들이 기다리는 곳 — connect() 가 엔진을 띄운 뒤 깨운다
     _appReadyWaiters: Array<() => void> = [];
 
@@ -135,14 +135,14 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
       this._routeChangeInvocations++;
 
       if (this._childrenRouteChangedInterval) {
-        this.config.window.clearInterval(this._childrenRouteChangedInterval);
+        this.config!.window.clearInterval(this._childrenRouteChangedInterval);
       }
-      const intervalConfig = { setInterval: this.config.window.setInterval.bind(this.config.window), clearInterval: this.config.window.clearInterval.bind(this.config.window) };
+      const intervalConfig = { setInterval: this.config!.window.setInterval.bind(this.config!.window), clearInterval: this.config!.window.clearInterval.bind(this.config!.window) };
       this._childrenRouteChangedInterval = debounceTimeIntervalLock(
         () => this._routeChangeInvocations === 0,
         () => {
           this._childrenRouteChangedInterval = null;
-          this.config.onChildrenRouteChanged?.(re, this);
+          this.config!.onChildrenRouteChanged?.(re, this);
         },
         this.config?.childrenConnectedDoneCheckIntervalTime ?? 30,
         intervalConfig
@@ -191,14 +191,15 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
               : on === 'update' ? !!match && !!prev?.matched && prev.signature !== signature
               : on === 'leave' ? !match && !!prev?.matched
               : false;
-            if (stopped || ssrPainted || !shouldRun || !instance[methodName]) continue;
+            const handlers = instance as unknown as Record<string | symbol, ((...args: unknown[]) => unknown) | undefined>;
+            if (stopped || ssrPainted || !shouldRun || !handlers[methodName]) continue;
 
             // leave 는 지금 경로가 안 맞으므로 직전 매칭의 pathData 로 준다
             const pathData = match ? match.pathData : prev?.pathData ?? {};
             const pathDataAll = match ? match.pathDataAll : prev?.pathDataAll ?? {};
 
             const filter = metadata.options?.filter;
-            const instanceHelperHostSet = SwcUtils.getHelperAndHostSet(instance, this.config.window);
+            const instanceHelperHostSet = SwcUtils.getHelperAndHostSet(instance, this.config!.window);
             const filterPassed = !filter || (await filter(this.router!, { helper: instanceHelperHostSet, currentThis: instance }));
             if (!filterPassed) continue;
 
@@ -210,7 +211,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
             const args = this._buildRouteArgs(instance, methodName, routeEventValue, pathDataAll, beforeReturn);
             let rawResult: any, error: any;
             try {
-              rawResult = await instance[methodName](...args);
+              rawResult = await handlers[methodName](...args);
             } catch (e) {
               error = e;
             } finally {
@@ -257,7 +258,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
 
     /** 라우트 핸들러 인자: @swcAppRouterEvent / host 계열 / @routeChangeBeforeReturn / 라우트 파라미터(query·path 변수) */
     _buildRouteArgs(instance: any, methodName: string | symbol, routeEventValue: any, pathDataAll: { [k: string]: string[] }, beforeReturn: any) {
-      const instanceHelperHostSet = SwcUtils.getHelperAndHostSet(instance, this.config.window);
+      const instanceHelperHostSet = SwcUtils.getHelperAndHostSet(instance, this.config!.window);
       const sp: URLSearchParams = routeEventValue.searchParams ?? new URLSearchParams(routeEventValue.search ?? '');
       return buildSwcParameterArgs(
         instance,
@@ -269,7 +270,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
           swcAppHost: this,
           hostSet: instanceHelperHostSet,
           helperHostSet: instanceHelperHostSet,
-          helperSet: SwcUtils.getHelperSet(this.config.window),
+          helperSet: SwcUtils.getHelperSet(this.config!.window),
           routeChangeBeforeReturn: beforeReturn,
           ...routeParamValues(sp, pathDataAll)
         },
@@ -292,7 +293,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
             const fromMatch = matchRoute(metadata.options?.path, instance, from);
             if (!fromMatch || matchRoute(metadata.options?.path, instance, to)) return true; // 이 라우트를 떠나는 경우만
             const filter = metadata.options?.filter;
-            const helper = SwcUtils.getHelperAndHostSet(instance, this.config.window);
+            const helper = SwcUtils.getHelperAndHostSet(instance, this.config!.window);
             if (filter && !(await filter(this.router!, { helper, currentThis: instance }))) return true;
             const beforeReturn = metadata.options?.before ? await metadata.options.before(this.router!, { helper, currentThis: instance }) : undefined;
             const routeEventValue = { ...from, pathData: fromMatch.pathData, to };
@@ -324,7 +325,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
           await new Promise<void>(resolve => this._appReadyWaiters.push(resolve));
         }
 
-        this.config.onConnectedChildBefore?.(instance);
+        this.config!.onConnectedChildBefore?.(instance);
         if (!option?.noIncrements) {
           this._connectedInvocations++;
         }
@@ -340,14 +341,14 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
         }
 
         if (this._childrenConnectedDoneInterval) {
-          this.config.window.clearInterval(this._childrenConnectedDoneInterval);
+          this.config!.window.clearInterval(this._childrenConnectedDoneInterval);
         }
-        const intervalConfig = { setInterval: this.config.window.setInterval.bind(this.config.window), clearInterval: this.config.window.clearInterval.bind(this.config.window) };
+        const intervalConfig = { setInterval: this.config!.window.setInterval.bind(this.config!.window), clearInterval: this.config!.window.clearInterval.bind(this.config!.window) };
         this._childrenConnectedDoneInterval = debounceTimeIntervalLock(
           () => this._connectedInvocations === 0,
           () => {
             this._childrenConnectedDoneInterval = null;
-            this.config.onChildrenConnectedDone?.(this);
+            this.config!.onChildrenConnectedDone?.(this);
           },
           this.config?.childrenConnectedDoneCheckIntervalTime ?? 30,
           intervalConfig
@@ -378,7 +379,7 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
         }
       }
 
-      this.config.onConnectedChildAfter?.(instance);
+      this.config!.onConnectedChildAfter?.(instance);
       return this;
     }
 
@@ -646,8 +647,8 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
       if (filter && !(await filter(message, instance))) return;
       if (typeof instance[methodName] !== 'function') return;
 
-      const instanceHelperHostSet = SwcUtils.getHelperAndHostSet(instance, this.config.window);
-      const instanceHelperSet = SwcUtils.getHelperSet(this.config.window);
+      const instanceHelperHostSet = SwcUtils.getHelperAndHostSet(instance, this.config!.window);
+      const instanceHelperSet = SwcUtils.getHelperSet(this.config!.window);
       // before를 먼저 돌려 리턴값을 @swcAppMessageBeforeReturn 으로 주입할 수 있게 캡처.
       const beforeReturn = before ? await before(message, instance) : undefined;
       const args = buildSwcParameterArgs(

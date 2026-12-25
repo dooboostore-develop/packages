@@ -199,7 +199,7 @@ export interface BareableMethodDecorator<TOptions> {
 function makeBareableEventDecorator<TOptions>(bind: (options?: TOptions) => MethodDecorator): BareableMethodDecorator<TOptions> {
   return ((a?: any, b?: any, c?: PropertyDescriptor): any => {
     if (typeof b === 'string' || typeof b === 'symbol') {
-      return bind()(a, b, c);
+      return bind()(a, b, c as PropertyDescriptor);
     }
     return bind(a);
   }) as BareableMethodDecorator<TOptions>;
@@ -1251,7 +1251,7 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
       const matchedElement = matchedTargets.get(event) ?? event.currentTarget;
       const helper = (options.filter || options.before || options.finally) ? SwcUtils.getHelperAndHostSet(target as HTMLElement, currentWin) : undefined;
       if (options.filter) {
-        if (!(await options.filter(event, { currentThis: inst, helper }))) return;
+        if (!(await options.filter(event, { currentThis: inst, helper: helper! }))) return;
       }
       if (options.stopPropagation) event.stopPropagation();
       if (options.stopImmediatePropagation) event.stopImmediatePropagation();
@@ -1268,7 +1268,7 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
       // eventBeforeReturn=undefined인) args를 넘기고, 리턴을 받은 뒤 args를 다시 빌드해 핸들러에 넘긴다.
       let args = buildArgs(undefined);
       if (options.before) {
-        const beforeReturn = await options.before(event, { currentThis: inst, helper }, args);
+        const beforeReturn = await options.before(event, { currentThis: inst, helper: helper! }, args);
         args = buildArgs(beforeReturn);
       }
       let result: any, error: any;
@@ -1277,7 +1277,7 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
       } catch (e) {
         error = e;
       } finally {
-        if (options.finally) await options.finally(event, { currentThis: inst, helper }, { args, result, error });
+        if (options.finally) await options.finally(event, { currentThis: inst, helper: helper! }, { args, result, error });
       }
       if (error) throw error;
     };
@@ -1401,7 +1401,7 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
             if (matchedEl && (br as any).contains(matchedEl)) {
               const helper = (m.options.filter || m.options.before || m.options.finally) ? SwcUtils.getHelperAndHostSet(matchedEl as HTMLElement, currentWin) : undefined;
               if (m.options.filter) {
-                if (!(await m.options.filter(event, { currentThis: inst, helper }))) continue;
+                if (!(await m.options.filter(event, { currentThis: inst, helper: helper! }))) continue;
               }
               if (m.options.stopPropagation) event.stopPropagation();
               if (m.options.stopImmediatePropagation) event.stopImmediatePropagation();
@@ -1417,7 +1417,7 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
               // before를 먼저 돌려 그 리턴값을 @eventBeforeReturn 으로 주입.
               let args = buildArgs(undefined);
               if (m.options.before) {
-                const beforeReturn = await m.options.before(event, { currentThis: inst, helper }, args);
+                const beforeReturn = await m.options.before(event, { currentThis: inst, helper: helper! }, args);
                 args = buildArgs(beforeReturn);
               }
               let result: any, error: any;
@@ -1426,7 +1426,7 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
               } catch (e) {
                 error = e;
               } finally {
-                if (m.options.finally) await m.options.finally(event, { currentThis: inst, helper }, { args, result, error });
+                if (m.options.finally) await m.options.finally(event, { currentThis: inst, helper: helper! }, { args, result, error });
               }
               if (error) throw error;
               if ((event as any).cancelBubble) break;

@@ -8,6 +8,7 @@
     "stripInternal": true,
     "target": "es2022",
     "noEmit": true,
+    "strict": true,
     "lib": ["dom", "dom.iterable", "es2024", "esnext"],
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,

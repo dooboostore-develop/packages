@@ -6,9 +6,9 @@
 <p>Editor support for <a href="https://www.npmjs.com/package/@dooboostore/simple-web-component">@dooboostore/simple-web-component</a> templates —
 the HTML you return from <code>@onConnectedBody</code> / <code>@innerHtml</code>, inside <code>.ts</code> / <code>.js</code> strings and in <code>.html</code> files.</p>
 <ul>
-  <li>Completion for component tags, attributes, <code>@state@</code>, <code>$host.</code>, <code>$w.</code>, <code>$d.</code></li>
+  <li>Completion for component tags, attributes, <code>@x@</code>, <code>$host.</code>, <code>$w.</code>, <code>$d.</code></li>
   <li>Go to definition (Cmd+Click) and parameter info (Cmd+P) inside templates — <code>$host</code> is typed as your component</li>
-  <li>Hover and type errors inside <code>swc-on-*</code>, <code>{{= }}</code> and <code>@x@</code></li>
+  <li>Hover and type errors inside <code>swc-on-*</code> and <code>@x@</code></li>
   <li>SWC syntax highlighting</li>
 </ul>
 <p>The language server comes with the library: install <code>@dooboostore/simple-web-component</code> 1.0.58+ in your project and open it.

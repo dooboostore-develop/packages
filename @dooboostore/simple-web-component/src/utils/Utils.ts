@@ -50,7 +50,7 @@ export const createElement = <T extends HTMLElement>(
     Object.entries(options.attrs).filter(([k,v])=>v).forEach(([k, v]) => el.setAttribute(k, String(v)));
   }
   if (options?.property) {
-    Object.entries(options.property).forEach(([k, v]) => el[k] = v);
+    Object.assign(el, options.property);
   }
   return el;
 };
@@ -316,7 +316,7 @@ export namespace SwcUtils {
         replaceWrap: {start: /a::\w+=\s*"/, end: /"\s/}, replacer: (id, script, er) => {
           const match = er.expressionStart.match(/^\w+::(\w+)="/)
           const name = match?.[1];
-          return ElementApply.attribute(id, name, script)
+          return ElementApply.attribute(id, name ?? '', script)
         }
       });
       // }
@@ -327,7 +327,7 @@ export namespace SwcUtils {
         replaceWrap: {start: /e::\w+=\s*"/, end: /"\s/}, replacer: (id, script, er) => {
           const match = er.expressionStart.match(/^\w+::(\w+)="/)
           const name = match?.[1];
-          return ElementApply.event(id, name, script)
+          return ElementApply.event(id, name ?? '', script)
         }
       });
       // }
@@ -339,7 +339,7 @@ export namespace SwcUtils {
         replaceWrap: {start: /p:\w+=\s*"/, end: /"\s/}, replacer: (id, script, er) => {
           const match = er.expressionStart.match(/^\w+:(\w+)="/)
           const name = match?.[1];
-          return ElementApply.property(id, name, script)
+          return ElementApply.property(id, name ?? '', script)
         }
       });
       return t;
@@ -347,7 +347,7 @@ export namespace SwcUtils {
 
       // 아래 node일떄도 처리하도록 만듬 아직테스트는 안해봄 테스트후 주석지울것.
       const nodes = Array.isArray(htmlOrNode) ? htmlOrNode : [htmlOrNode];
-      const window = document.defaultView;
+      const window = document.defaultView!;
       nodes.forEach(node => {
         // TextNode 합치기
         node.normalize();
@@ -401,7 +401,7 @@ export namespace SwcUtils {
               const a = it.match(/a::(\w+)$/);
               const attributeName = a?.[1];
 
-              const value = targetNode.getAttribute(it);
+              const value = targetNode.getAttribute(it) ?? '';
               if (eventName) {
                 targetNode.setAttribute(ElementApply.eventName(id, eventName), value);
                 targetNode.removeAttribute(it);
@@ -420,6 +420,7 @@ export namespace SwcUtils {
 
       return nodes;
     }
+    return [];
     // }
 
 

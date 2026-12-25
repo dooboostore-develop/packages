@@ -120,7 +120,7 @@
     "typecheck": "pnpm exec tsc --noEmit",
     "test": "pnpm run test:types && node test/unit/run.mjs && pnpm --dir lsp test",
     "test:bundle": "pnpm --filter @dooboostore/simple-web-component-bundle-test dev",
-    "test:types": "tsc --noEmit -p test/unit | (! grep '^test/')"
+    "test:types": "tsc --noEmit && tsc --noEmit -p test/unit"
   },
   "dependencies": {
     "@dooboostore/core": "workspace:*",

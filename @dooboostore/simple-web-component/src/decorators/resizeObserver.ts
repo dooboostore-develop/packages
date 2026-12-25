@@ -161,7 +161,7 @@ import { ElementDefineLifeCycler, inObserverScope, ObserverScope, OnConnectedRes
 import { SwcUtils } from '../utils/Utils';
 
 export class ResizeObserverLifeCycler implements ElementDefineLifeCycler {
-  private readonly removeObserverCallbacksMap = new WeakMap<Element, Array<{ fn: (target: Element, opts: unknown) => void; target: any; opts: unknown }>>();
+  private readonly removeObserverCallbacksMap = new WeakMap<Element, Array<{ fn: NonNullable<ResizeObserverMetadata['options']['removeObserver']>; target: any; opts: ResizeObserverMetadata['options'] }>>();
 
   onConnected(helperHostSet: HelperHostSet, _set?: ResizeObserverSet, scope?: ObserverScope): OnConnectedResult | void {
     const inst = helperHostSet.$this;

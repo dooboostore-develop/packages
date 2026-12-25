@@ -159,7 +159,7 @@ import { ElementDefineLifeCycler, inObserverScope, MutationObserverSet, Mutation
 import { SwcUtils } from '../utils/Utils';
 
 export class MutationObserverLifeCycler implements ElementDefineLifeCycler {
-  private readonly removeObserverCallbacksMap = new WeakMap<Element, Array<{ fn: (target: Element, opts: unknown) => void; target: any; opts: unknown }>>();
+  private readonly removeObserverCallbacksMap = new WeakMap<Element, Array<{ fn: NonNullable<MutationObserverMetadata['options']['removeObserver']>; target: any; opts: MutationObserverMetadata['options'] }>>();
 
   onConnected(helperHostSet: HelperHostSet, _set?: ResizeObserverSet, scope?: ObserverScope): OnConnectedResult | void {
     const inst = helperHostSet.$this;

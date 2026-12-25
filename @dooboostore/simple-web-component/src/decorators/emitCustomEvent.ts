@@ -98,7 +98,7 @@ function createEmitDecorator(selector: EmitCustomEventSelector, type: string, op
     list.push({propertyKey, selector, type, options: fullOptions});
 
     const original = descriptor.value;
-    descriptor.value = function (...args: any[]) {
+    descriptor.value = function (this: HTMLElement, ...args: any[]) {
       ensureInit(this);
       const res = original.apply(this, args);
 

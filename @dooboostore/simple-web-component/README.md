@@ -16,8 +16,8 @@
 Register Web Components with automatic lifecycle management and DI support.
 
 ```typescript
-@elementDefine('my-component')
-class MyComponent extends HTMLElement {
+@elementDefine('my-component', { window: w })
+class MyComponent extends w.HTMLElement {
   @onInitialize
   onconstructor(service: MyService) {
   }
@@ -25,27 +25,29 @@ class MyComponent extends HTMLElement {
 ```
 
 **`@elementDefine(name, options?)` options:** `window`, `extends` (customized built-in, e.g. `'body'`), `useShadow` (`true | 'open' | 'closed'`), `observedAttributes`, `customElementRegistry`.
-`window` defaults to the current window. It may be another window than the one running the code (an iframe's, or a server-side DOM window) — the class then extends that window's `HTMLElement` (`class X extends w.HTMLElement`).
 
-**Inheritance:** decorators on a base class apply to its subclasses — lifecycle hooks, events, observers, timers, message/route subscriptions, `@changedAttribute`, `@query`, `@state` …
+**Always pass `window`.** Define each component inside a factory `(w: Window) => …` (see [Factory Pattern](#factory-pattern---component-registration)), pass that `w` as `{ window: w }` and extend `w.HTMLElement`. The same component then works in any window: the page's, an iframe's, or a server-side DOM window. In the examples below, `w` is that argument.
+TypeScript's `Window` type has no `HTMLElement`; add it once: `declare global { interface Window { HTMLElement: typeof HTMLElement } }`.
+
+**Inheritance:** decorators on a base class apply to its subclasses — lifecycle hooks, events, observers, timers, message/route subscriptions, `@changedAttribute`, `@query` …
 - hooks on both run parent first, then child
 - a subclass's own decorators never leak into the base class or into sibling subclasses
 - a subclass of a class that is itself `@elementDefine`d runs each lifecycle once (not once per level)
 
 ```typescript
-class BasePage extends HTMLElement {
+class BasePage extends w.HTMLElement {
   @onInitialize init(@inject(AuthService.SYMBOL) auth: AuthService) { this.auth = auth; }
   @onDisconnected cleanup() { /* … */ }
 }
-@elementDefine('my-page') class MyPage extends BasePage {}   // init / cleanup run for <my-page>
+@elementDefine('my-page', { window: w }) class MyPage extends BasePage {}   // init / cleanup run for <my-page>
 ```
 
 ### 2. **Dependency Injection (@onInitialize)**
 Inject services into Web Components using the `@onInitialize` decorator.
 
 ```typescript
-@elementDefine('dashboard')
-class Dashboard extends HTMLElement {
+@elementDefine('dashboard', { window: w })
+class Dashboard extends w.HTMLElement {
   @onInitialize
   onconstructor(
     @inject(UserService.SYMBOL) userService: UserService
@@ -84,244 +86,6 @@ Replace child nodes with new content.
 @replaceChildrenLight
 renderNode() {
   return this.buildNode(); // Node, Node[] or HTML string
-}
-```
-### 3.5 **Slot Management with @applySlot** (deprecated)
-
-> **⚠️ Deprecated — do not use in new code.** `@applySlot`, its shorthands (`@appendHtmlSlot`, `@replaceChildrenTextSlot`, `@clearSlot`, …) and the `<!--[[ id ]]-->` placeholder will be removed. Put a normal element there and target it with a selector:
->
-> | Instead of | Use |
-> |---|---|
-> | `@replaceChildrenHtmlSlot('main')` | `@innerHtml('.main')` |
-> | `@replaceChildrenTextSlot('main')` | `@innerText('.main')` |
-> | `@replaceChildrenSlot('main')` | `@replaceChildren('.main')` |
-> | `@appendHtmlSlot('main')` / `@appendSlot` | `@insertBeforeEnd('.main')` |
-> | `@prependHtmlSlot('main')` / `@prependSlot` | `@insertAfterBegin('.main')` |
-> | `@appendTextSlot` / `@prependTextSlot` | the same two, returning `document.createTextNode(text)` |
-> | `@clearSlot('main')` | `@clearChildrenNode('.main')` |
-
-The rest of this section is kept for existing code.
-
-Manage dynamic content insertion into named slots using slot decorators. Slots are placeholders in templates that can be updated dynamically.
-
-```typescript
-@elementDefine('content-manager')
-class ContentManager extends HTMLElement {
-  // Method: Replace children in slot with HTML
-  @event('.update-btn', 'click')
-  @replaceChildrenHtmlSlot('main-content')
-  updateContent() {
-    return '<div>Updated content here</div>';
-  }
-
-  // Method: Append HTML to slot
-  @appendHtmlSlot('main-content')
-  addMoreContent() {
-    return '<p>Additional content</p>';
-  }
-
-  // Method: Append text to slot
-  @appendTextSlot('sidebar')
-  addSidebarText() {
-    return 'Sidebar text: ' + new Date().toISOString();
-  }
-
-  // Method: Clear slot content
-  @event('.clear-btn', 'click')
-  @clearSlot('main-content')
-  clearContent() {
-    return true;
-  }
-
-  @onConnectedBodyLight
-  render() {
-    return `
-      <div>
-        <h2>Main Content</h2>
-        <!--[[ main-content ]]-->
-        
-        <aside>
-          <h3>Sidebar</h3>
-          <!--[[ sidebar ]]-->
-        </aside>
-        
-        <button class="update-btn">Update Content</button>
-        <button class="clear-btn">Clear Content</button>
-      </div>
-    `;
-  }
-}
-```
-
-**Slot Syntax in Templates:**
-- `<!--[[ slot-id ]]-->` - Named slot placeholder (HTML comment syntax)
-
-**@applySlot Decorator Variants:**
-- `clearSlot(slotId)` - Clear all content
-- `prependHtmlSlot(slotId)` - Add HTML at beginning
-- `prependTextSlot(slotId)` - Add text at beginning
-- `appendHtmlSlot(slotId)` - Add HTML at end
-- `appendTextSlot(slotId)` - Add text at end
-- `replaceChildrenHtmlSlot(slotId)` - Replace all with HTML
-- `replaceChildrenTextSlot(slotId)` - Replace all with text
-
-**Position Options:**
-```typescript
-export type ApplySlotPosition = 
-  | 'prepend'
-  | 'prependHtml'        // Add HTML at beginning
-  | 'prependText'        // Add text at beginning
-  | 'append'         
-  | 'appendHtml'         // Add HTML at end
-  | 'appendText'         // Add text at end
-  | 'replaceChildren'
-  | 'replaceChildrenHtml' // Replace all with HTML
-  | 'replaceChildrenText' // Replace all with text
-  | 'clear';             // Clear all content
-```
-
-
-### 3.6 **State Management with @state** (deprecated)
-
-> **⚠️ Deprecated — do not use in new code.** `@state` will be removed. Keep the value in a plain field and call a decorated method when it changes:
->
-> ```typescript
-> count = 0;
->
-> @event('button', 'click')
-> increment() { this.count++; this.showCount(); }
->
-> @innerText('.count')
-> showCount() { return String(this.count); }
->
-> @onConnectedBodyLight
-> render() { return `<span class="count">${this.count}</span><button>Increment</button>`; }
-> ```
->
-> Lists: `@replaceChildren('ul')`. Classes: `@updateClass('.row')`. Attributes: `@attribute('.row', 'title')`. A value for a child component: `@property('my-child', 'items')`.
-
-The rest of this section is kept for existing code.
-
-Reactive state management with automatic DOM updates when state changes. State values are accessible in templates and scripts using special syntax.
-
-```typescript
-@elementDefine('counter-app')
-class CounterApp extends HTMLElement {
-  // Declare reactive state
-  @state('count')
-  count: number = 0;
-
-  @state('message')
-  message: string = 'Hello';
-
-  @state('isActive')
-  isActive: boolean = false;
-
-  @event('button', 'click')
-  increment() {
-    this.count++;  // Triggers automatic DOM update
-  }
-
-  @onConnectedBodyLight
-  render() {
-    return `
-      <div>
-        <!-- HTML directive: render HTML content -->
-        <!--[html @message@ ]-->
-        
-        <!-- Text directive: render as text -->
-        <!--[text 'Count: ' + @count@ ]-->
-        
-        <!-- Attribute binding with a:: prefix -->
-        <div a::title="'Count is'+@count@"></div>
-        
-        <!-- Event binding with e:: prefix -->
-        <button e::click="@increment@()">Increment (<!--[text @count@ ]-->)</button>
-        
-        <!-- Conditional rendering -->
-        <div a::style="@isActive@ ? 'color: green' : 'color: red'">
-        </div>
-      </div>
-    `;
-  }
-}
-```
-
-**State Syntax in Templates:**
-
-**Reading State Values(read only):**
-- `@stateName@` - Read state value as text/attribute
-- `@stateName@()` - Call state property as function (if it's a function)
-- `@expression@` - Evaluate expressions with state variables
-
-**Template Directives:**
-- `<!--[html @state@ ]-->` - Render state value as HTML
-- `<!--[text @state@ ]-->` - Render state value as text
-- `a::attributeName="@state@"` - Bind state to HTML attributes
-- `e::eventName="@methodName@()"` - Bind events to methods
-
-**How @state Works:**
-1. Declare property with `@state('stateName')`
-2. When property value changes via `this.count++`, setter is triggered
-3. Setter automatically applies state context to templates
-4. All `@stateName@` expressions in templates are re-evaluated
-5. DOM updates automatically with new values
-
-**State Context Available:**
-- `@propertyName@` - Access state properties
-- `@methodName@()` - Call methods
-- `@expression@` - Evaluate JavaScript expressions
-- All state variables available in template expressions
-
-**Important: State Properties are Read-Only in Templates**
-State values accessed in templates via `@stateName@` syntax are read-only. You cannot assign values to state properties from within template expressions. State must be updated from component methods:
-
-```typescript
-// ✅ CORRECT - Update state from method
-@event('button', 'click')
-increment() {
-  this.count++;  // Direct property assignment in code
-}
-
-// ❌ WRONG - Cannot assign in template
-<!--[text @count = 5@ ]-->  // This won't work - read-only in templates
-
-// ✅ CORRECT - Call method from template
-<button e::click="@increment@()">Increment</button>
-```
-
-**Advanced Example:**
-```typescript
-@elementDefine('user-profile')
-class UserProfile extends HTMLElement {
-  @state('user')
-  user = { name: 'Alice', age: 30, email: 'alice@example.com' };
-
-  @state('isEditing')
-  isEditing = false;
-
-  @event('.edit-btn', 'click')
-  toggleEdit() {
-    this.isEditing = !this.isEditing;
-  }
-
-  @onConnectedBodyShadow
-  render() {
-    return `
-      <div>
-        <!-- Display user info -->
-        <h2><!--[text @user.name@ ]--></h2>
-        <p a::title="Email: @user.email@">Age: @user.age@</p>
-        
-        <!-- Conditional rendering based on state -->
-        <div a::style="@isEditing@ ? 'border: 1px solid blue' : 'border: none'">
-          <!--[html @isEditing@ ? '<input type="text" />' : '<span>View Mode</span>' ]-->
-        </div>
-        
-        <button e::click="toggleEdit"> toggleEdit </button>
-      </div>
-    `;
-  }
 }
 ```
 
@@ -407,8 +171,8 @@ These aliases are generated in `addEventListener.ts` from a small internal `make
 ```typescript
 import { event, eventObject, matchedElement, hostSet, helperHostSet, helperSet } from '@dooboostore/simple-web-component';
 
-@elementDefine('product-list')
-class ProductList extends HTMLElement {
+@elementDefine('product-list', { window: w })
+class ProductList extends w.HTMLElement {
   // Order can be anything you like
   @eventDelegateLight('.item', 'click')
   onItemClick(@matchedElement $item: Element, @eventObject event: Event) {
@@ -436,7 +200,7 @@ class ProductList extends HTMLElement {
 - `@swcAppSimpleApplication` - the `SimpleApplication` (DI container) instance (`$appHost.simpleApplication`) directly; `undefined` outside a `SwcApp` tree or without a DI container. `@inject` is usually what you want instead — reach for this only when you need the container itself (e.g. `simstanceManager`).
 - `@swcAppHost` - the `SwcApp` host element itself (`$appHost`) directly, when you just need the host and not the whole `HostSet`; `null` outside a `SwcApp` tree (matches `HostSet.$appHost`'s own type, unlike the two above which use optional chaining down to `undefined`)
 
-`$w`/`$d` (and the `helper` passed to every decorator's `filter`/`before`/`finally`) come from the element's window, resolved the same way everywhere: its own `@elementDefine({ window })` → the nearest ancestor SWC host's → the global `window`. Route subscribers (`@subscribeSwcAppRouteChange`) and app messages use the SwcApp's runtime `window` instead (the per-request window under SSR).
+`$w`/`$d` (and the `helper` passed to every decorator's `filter`/`before`/`finally`) come from the element's window, resolved the same way everywhere: its own `@elementDefine({ window })` → the nearest ancestor SWC host's (the global `window` is used only for an element outside any SWC host). Route subscribers (`@subscribeSwcAppRouteChange`) and app messages use the SwcApp's runtime `window` instead (the per-request window under SSR).
 
 The same mechanism (and the same 8 decorators, plus two more) also applies to:
 - **`@onInitialize`/`@onConnectedBefore`/`@onConnectedAfter`/... lifecycle methods** — can freely mix `@hostSet`/`@helperHostSet`/`@helperSet`/`@swcAppRouter`/`@swcAppSimpleApplication`/`@swcAppHost` with `@inject(...)` on the same method.
@@ -617,8 +381,8 @@ Works on both fields and methods; behavior depends on where it is applied.
 **One string = attribute name on `$this`**, **two strings = (selector, attribute name)**.
 
 ```typescript
-@elementDefine('product-card')
-class ProductCard extends HTMLElement {
+@elementDefine('product-card', { window: w })
+class ProductCard extends w.HTMLElement {
   // Field — product-id on $this
   @attribute('product-id')
   productId: string;
@@ -652,7 +416,6 @@ class ProductCard extends HTMLElement {
 - `@attribute((this, helper) => el, 'attr-name')` - function selector
 - `@attribute('selector', 'attr-name', { valueKey: 'k' })` - (method) set only `k` from the returned object
 - Options: `type`, `filter`, `valueKey`, `root`. Shorthands: `attrAppHost`, `attrLight`, `attrShadow`, `attrAll` (for $this just give the name: `@attribute('name')`)
-- A field getter evaluates a `{{= expr }}` attribute value (see "Attribute Expressions")
 
 #### @removeAttribute (Method Decorator)
 Always removes the attribute when the method runs — the name already says what to do, so the return value doesn't matter.
@@ -669,11 +432,11 @@ handleNavReset() {
 ```
 
 #### @changedAttribute (Method Decorator)
-Listen for attribute changes on the component itself (`attributeChangedCallback`). Handler arguments: `(newValue, oldValue, name, helperHostSet)`; `newValue` is converted by `type` (and a `{{= expr }}` value is evaluated first).
+Listen for attribute changes on the component itself (`attributeChangedCallback`). Handler arguments: `(newValue, oldValue, name, helperHostSet)`; `newValue` is converted by `type`.
 
 ```typescript
-@elementDefine('reactive-component')
-class ReactiveComponent extends HTMLElement {
+@elementDefine('reactive-component', { window: w })
+class ReactiveComponent extends w.HTMLElement {
   @changedAttribute('product-id')
   onProductIdChanged(newValue: string, oldValue: string) {
     console.log(`Product changed from ${oldValue} to ${newValue}`);
@@ -708,8 +471,8 @@ Works on both fields and methods.
 Unlike `@attribute`, **the first string is always a selector**. A property on the element itself is just the field, so a name-only form would be meaningless.
 
 ```typescript
-@elementDefine('form-handler')
-class FormHandler extends HTMLElement {
+@elementDefine('form-handler', { window: w })
+class FormHandler extends w.HTMLElement {
   // Field — bare: own field (SSR hydration target)
   @property
   declare rows: Row[];
@@ -747,8 +510,8 @@ Observe DOM mutations, element size changes, and viewport intersection declarati
 Detect DOM changes (child add/remove, attribute changes, text changes) and react automatically.
 
 ```typescript
-@elementDefine('list-observer')
-class ListObserver extends HTMLElement {
+@elementDefine('list-observer', { window: w })
+class ListObserver extends w.HTMLElement {
   // Observe all changes under this component (light DOM)
   @mutationObserverLight({ childList: true, attributes: true, subtree: true })
   onDomChanged(matchedEls: HTMLElement[], mutations: MutationRecord[], observer: MutationObserver) {
@@ -795,8 +558,8 @@ Bare `@mutationObserver` (no arguments) watches the element's whole subtree (`ch
 Detect element size changes and react automatically.
 
 ```typescript
-@elementDefine('chart-widget')
-class ChartWidget extends HTMLElement {
+@elementDefine('chart-widget', { window: w })
+class ChartWidget extends w.HTMLElement {
   // Re-render when component size changes (selector defaults to $this)
   @resizeObserverLight
   onResize(matchedEls: HTMLElement[], entries: ResizeObserverEntry[], observer: ResizeObserver) {
@@ -840,8 +603,8 @@ When `delegate: true`, an internal `MutationObserver` automatically observes the
 Detect when elements enter/exit the viewport (or a custom scroll container) and react automatically — useful for lazy loading, infinite scroll, and visibility tracking.
 
 ```typescript
-@elementDefine('lazy-image-list')
-class LazyImageList extends HTMLElement {
+@elementDefine('lazy-image-list', { window: w })
+class LazyImageList extends w.HTMLElement {
   // Fire when any matching element crosses the viewport boundary
   @intersectionObserverLight('.lazy-img', { threshold: 0 })
   onImageVisible(matchedEls: HTMLElement[], entries: IntersectionObserverEntry[], observer: IntersectionObserver) {
@@ -888,8 +651,8 @@ All three observers are automatically disconnected when the component is removed
 Surgically add, replace, or remove nodes in the DOM with fine-grained control.
 
 ```typescript
-@elementDefine('content-updater')
-class ContentUpdater extends HTMLElement {
+@elementDefine('content-updater', { window: w })
+class ContentUpdater extends w.HTMLElement {
   @event('button', 'click')
   @replaceChildren
   updateContent() {
@@ -965,8 +728,8 @@ export type ApplyNodePosition =
 Apply styles and classes dynamically with `@applyStyle` and `@applyClass`.
 
 ```typescript
-@elementDefine('styled-component')
-class StyledComponent extends HTMLElement {
+@elementDefine('styled-component', { window: w })
+class StyledComponent extends w.HTMLElement {
   isActive = false;
 
   @event('button', 'click')
@@ -1017,8 +780,8 @@ class StyledComponent extends HTMLElement {
 Lifecycle hooks allow you to execute code at specific points in a component's lifecycle. All lifecycle decorators support optional `order` parameter for execution ordering.
 
 ```typescript
-@elementDefine('my-component')
-class MyComponent extends HTMLElement {
+@elementDefine('my-component', { window: w })
+class MyComponent extends w.HTMLElement {
   @onInitialize({ order: 0 })
   onInit() {
     // Called during component construction
@@ -1103,8 +866,8 @@ Declaratively schedule work tied to the component. Every timer the decorator sta
 - `type: 'returnValue'` - nothing starts automatically. When you call the method, its return value (a function, or the function under `valueKey`) becomes the repeating/delayed callback, called with `(id: number)`. The original return value passes through. Aliases: `@setIntervalReturnValue`, `@setTimeoutReturnValue`, `@requestAnimationFrameReturnValue`.
 
 ```typescript
-@elementDefine('live-clock')
-class LiveClock extends HTMLElement {
+@elementDefine('live-clock', { window: w })
+class LiveClock extends w.HTMLElement {
   // Auto-start on connect
   @setInterval(1000, {
     parameter: (set) => [Date.now()],
@@ -1164,19 +927,20 @@ label: string = '';
 onMobile(e: MediaQueryListEvent) { this.compact = e.matches; }
 ```
 
-### 9. **Attribute Expressions (`{{= }}`)**
+### 9. **Template Bindings**
 
-An attribute value of the form `{{= expression }}` is evaluated as JavaScript instead of being used as a string:
+HTML returned from a render decorator (`@onConnectedBody*`, `@innerHtml`, `@replaceChildren` …) can refer to the component's own fields and methods as `@name@`:
 
 ```html
-<product-detail product-id="{{= $host.selectedId }}"></product-detail>
+<button e::click="@increment@()" a::title="'Count is ' + @count@">+1</button>
+<input p::value="@name@">
+<p><!--[text @count@ ]--></p>
+<div><!--[html @note@ ]--></div>
 ```
 
-- Evaluated when the value is read by an `@attribute` field getter and before it is passed to `@changedAttribute` handlers
-- `this` is the element that owns the attribute; the helper/host variables are in scope: `$this`, `$host`, `$parentHost`, `$hosts`, `$firstHost`, `$lastHost`, `$appHost`, `$appHosts`, `$d`, `$w`, `$q`, `$qa`, `$qi`
-- The result keeps its JavaScript type (then `type` conversion applies); on error the raw string is used
-
-Template bindings inside `@onConnectedBody*` HTML (`@state@`, `<!--[html ]-->`, `<!--[text ]-->`, `a::`, `e::`, and `p::` for DOM properties) are described in the (deprecated) `@state` section.
+- `e::event` - listens to the event (`event` is available); `a::attribute` / `p::property` - set an attribute / a DOM property
+- `<!--[text expr ]-->` / `<!--[html expr ]-->` - insert the value as text / as HTML
+- The value is a JavaScript expression, evaluated once when that HTML is put into the DOM. To change it later, call a decorated method (`@innerText('.count')`, `@attribute('.row', 'title')` …)
 
 ---
 
@@ -1188,8 +952,8 @@ SWC provides a powerful message bus system for inter-component communication thr
 Subscribe to messages while component is connected to DOM.
 
 ```typescript
-@elementDefine('notification-panel')
-class NotificationPanel extends HTMLElement {
+@elementDefine('notification-panel', { window: w })
+class NotificationPanel extends w.HTMLElement {
   @subscribeSwcAppMessage
   onAnyMessage(message: SwcAppMessage) {
     console.log('Received message:', message);
@@ -1219,8 +983,8 @@ class NotificationPanel extends HTMLElement {
 Publish a message from a method's return value.
 
 ```typescript
-@elementDefine('login-form')
-class LoginForm extends HTMLElement {
+@elementDefine('login-form', { window: w })
+class LoginForm extends w.HTMLElement {
   // No arguments needed → bare form
   @publishSwcAppMessage
   async onSubmit() {
@@ -1282,8 +1046,8 @@ type SwcAppMessage<T = any> = {
 **Usage Example:**
 ```typescript
 // Publisher component
-@elementDefine('product-list')
-class ProductList extends HTMLElement {
+@elementDefine('product-list', { window: w })
+class ProductList extends w.HTMLElement {
   @publishSwcAppMessage('product-selected')
   selectProduct(productId: string) {
     const product = this.findProduct(productId);
@@ -1292,8 +1056,8 @@ class ProductList extends HTMLElement {
 }
 
 // Subscriber component
-@elementDefine('product-detail')
-class ProductDetail extends HTMLElement {
+@elementDefine('product-detail', { window: w })
+class ProductDetail extends w.HTMLElement {
   @subscribeSwcAppMessage('product-selected')
   onProductSelected(message: SwcAppMessage<Product>) {
     this.displayProduct(message.data);
@@ -1380,7 +1144,7 @@ w.document.addEventListener('DOMContentLoaded', async () => {
 
 **Main `connect()` options (`SwcAttributeConfigType`):** `routeType` (`'path' | 'hash' | 'element'`), `path` (first URL), `container` (DI container symbol), `window`, `onStartedLazyDefineComponent` (component factories), `onEngineStarted(sp, app)`, `onConnected` / `onDisconnected`, `onConnectedChildBefore` / `onConnectedChildAfter`, `onDisconnectedChildBefore` / `onDisconnectedChildAfter`, `onChildrenConnectedDone`, `onChildrenRouteChanged`, `messageReplayBufferSize`, `ssr`, `otherInstanceSim`, `scrollRestoration` (path/hash routers: browser back/forward restores the scroll position, also for content that arrives later — `true` or `{ timeoutMs }`; see core-web `Router`).
 
-App host methods: `routing(path)`, `back()`, `forward()`, `reload()`, `publishMessage(message)`, `observeMessage(...)`, `connectedElements()`, `whenRendered()` (resolves when every async render in progress — a method under the `@innerHtml` / `@applyNode` / `@applySlot` family that returned a Promise — is in the DOM or has failed; e.g. await it before serializing a pre-rendered page).
+App host methods: `routing(path)`, `back()`, `forward()`, `reload()`, `publishMessage(message)`, `observeMessage(...)`, `connectedElements()`, `whenRendered()` (resolves when every async render in progress — a method under the `@innerHtml` / `@applyNode` family that returned a Promise — is in the DOM or has failed; e.g. await it before serializing a pre-rendered page).
 
 #### Factory Pattern - Component Registration
 
@@ -1428,8 +1192,8 @@ SWC provides declarative routing with automatic path matching, order-based execu
 #### Basic Routing Setup
 
 ```typescript
-@elementDefine('root-router')
-class RootRouter extends HTMLElement {
+@elementDefine('root-router', { window: w })
+class RootRouter extends w.HTMLElement {
   @subscribeSwcAppRouteChange(['', '/'], { order: 0 })
   @innerHtmlLight
   handleHome(routerPathSet: RouterEventType) {
@@ -1546,7 +1310,7 @@ load(@swcAppRoutePathVariable('releaseSeq') seq: string, @swcAppRouteQueryParam(
 **On fields.** The same decorators work on fields. The SwcApp fills them on every route change and, for an element attached later, from the current route before its first render. Inside a route handler of the same element, the field already holds this route's value.
 
 ```typescript
-class UserPage extends HTMLElement {
+class UserPage extends w.HTMLElement {
   @swcAppRouteQueryParam('tab') tab?: string | null;                          // query: no pattern needed
   @swcAppRoutePathVariable('id', { path: '/user/{id}' }) userId?: string;    // path variables need { path }
   @swcAppRoutePathVariableObject({ path: ['/user/{id}', '/member/{id}'] }) vars?: { id?: string };
@@ -1604,8 +1368,8 @@ async onSubmit() {
 #### Advanced Example with Logging
 
 ```typescript
-@elementDefine('accommodation-router')
-class AccommodationRouter extends HTMLElement {
+@elementDefine('accommodation-router', { window: w })
+class AccommodationRouter extends w.HTMLElement {
   // Global route logger (order: -1 runs first, no path pattern = matches all routes)
   @subscribeSwcAppRouteChange({ order: -1 })
   onRouteChange(routerPathSet: RouterEventType) {
@@ -1751,8 +1515,8 @@ import {
   CLASS_METADATA_KEY
 } from '@dooboostore/simple-web-component';
 
-@elementDefine('multi-decorator-example')
-class MultiDecoratorExample extends HTMLElement {
+@elementDefine('multi-decorator-example', { window: w })
+class MultiDecoratorExample extends w.HTMLElement {
   @attribute('selector', 'data-state')
   @property('selector', 'value')
   @updateStyle
@@ -1773,8 +1537,8 @@ class MultiDecoratorExample extends HTMLElement {
 For more readable code, use the `valueKey` option to specify custom keys:
 
 ```typescript
-@elementDefine('custom-key-example')
-class CustomKeyExample extends HTMLElement {
+@elementDefine('custom-key-example', { window: w })
+class CustomKeyExample extends w.HTMLElement {
   @attribute('selector', 'data-state', { valueKey: 'attrValue' })
   @property('selector', 'value', { valueKey: 'propValue' })
   @updateStyle('$this', { valueKey: 'styleValue' })
@@ -1795,8 +1559,8 @@ class CustomKeyExample extends HTMLElement {
 You can mix both approaches in the same method:
 
 ```typescript
-@elementDefine('mixed-keys-example')
-class MixedKeysExample extends HTMLElement {
+@elementDefine('mixed-keys-example', { window: w })
+class MixedKeysExample extends w.HTMLElement {
   @attribute('selector', 'data-state')  // Uses default ATTRIBUTE_METADATA_KEY
   @property('selector', 'value', { valueKey: 'customProp' })  // Uses custom key
   @updateStyle('$this', { valueKey: 'styles' })  // Uses custom key
@@ -1813,7 +1577,6 @@ class MixedKeysExample extends HTMLElement {
 **Supported Decorators with valueKey:**
 - `@applyAttribute` / `@attribute`
 - `@applyProperty` / `@property`
-- `@applySlot(id, { position, valueKey })` (deprecated; the `clearSlot` / `appendHtmlSlot` / ... shorthands take no options)
 - `@applyNode` / `@replaceChildren` / `@innerHtml` / etc.
 - `@applyStyle` / `@updateStyle` / etc.
 - `@applyClass` / `@updateClass` / etc.
@@ -1920,8 +1683,8 @@ method() { ... }
 #### Usage Examples
 
 ```typescript
-@elementDefine('my-component')
-class MyComponent extends HTMLElement {
+@elementDefine('my-component', { window: w })
+class MyComponent extends w.HTMLElement {
   // Class management - bare form targets $this
   @updateClass
   toggleActive() {
@@ -2053,7 +1816,7 @@ Full results, including the operations where other approaches are faster, method
 ## 🧰 Editor Support (LSP)
 
 The package ships a language server for SWC templates — `npx swc-lsp --stdio`:
-tag / attribute / `@state@` / `$host.` completion, hover, go to definition, parameter hints, and type errors inside `swc-on-*`, `{{= }}` and `@x@`
+tag / attribute / `@x@` / `$host.` completion, hover, go to definition, parameter hints, and type errors inside `swc-on-*` and `@x@`
 (`swc-on-click="$host.tt(4)"` → *number is not assignable to string*).
 
 Setup for IntelliJ, VS Code and Neovim: [lsp/README.md](https://github.com/dooboostore-develop/packages/tree/main/@dooboostore/simple-web-component/lsp).
@@ -2479,7 +2242,7 @@ Documented above alongside `@hostSet`/`@helperSet` — these just hand you a con
 Field or method decorator that mirrors a value to a storage backend. Survives disconnect/reconnect and page reloads — the whole point is that **element lifecycle never clears it**; only you do (see "Removing a key" below).
 
 ```typescript
-class Settings extends HTMLElement {
+class Settings extends w.HTMLElement {
   // Field — bare key defaults to the field name; the stored value wins over the initializer on reconnect
   @localStorage theme: string = 'dark';
 
@@ -2503,7 +2266,7 @@ class Settings extends HTMLElement {
 
 **Removing a key**
 ```typescript
-class Settings extends HTMLElement {
+class Settings extends w.HTMLElement {
   @localStorage theme: string = 'dark';
 
   @removeLocalStorage('theme')

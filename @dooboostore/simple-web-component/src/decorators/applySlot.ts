@@ -104,11 +104,11 @@ export function applySlot(targetId: string, opt: OptionalType<ApplySlotOptions, 
 
 
     const original = descriptor.value;
-    descriptor.value = function (...args: any[]) {
+    descriptor.value = function (this: HTMLElement & { _swcId: string }, ...args: any[]) {
       ensureInit(this);
 
       const host = this;
-      const conf = getElementConfig(this);
+      const conf = getElementConfig(this)!;
       const currentWin = conf.window;
       const swcId = this._swcId;
       const currentDoc = currentWin.document;

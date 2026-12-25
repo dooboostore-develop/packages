@@ -81,7 +81,7 @@ const resolveSelector = (selector: ApplyNodeSelector, inst: any, win: Window): s
 // };
 
 const applyToDom = (currentThis: any, targetEl: HTMLElement, res: Node | string | (Node | string)[] | NodeList, pos: ApplyNodePosition, win: Window, host?: any) => {
-  if (!targetEl) return;
+  if (!targetEl) return [];
   
   // Handle clearChildren - ignore return value and always clear
   if (pos === 'clearChildren') {
@@ -176,7 +176,7 @@ export function applyNode(selectorOrOptions: ApplyNodeSelector | ApplyNodeOption
     metaList.set(propertyKey, {propertyKey, selector, options});
 
     const original = descriptor.value;
-    descriptor.value = function (...args: any[]) {
+    descriptor.value = function (this: HTMLElement, ...args: any[]) {
       ensureInit(this);
 
       const currentWin = SwcUtils.resolveWindow(this);
@@ -311,7 +311,7 @@ export function replaceChildren(target: Object, propertyKey: string | symbol, de
 export function replaceChildren(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @replaceChildrenNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'replaceChildren'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'replaceChildren'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -335,7 +335,7 @@ export function clearChildrenNode(target: Object, propertyKey: string | symbol, 
 export function clearChildrenNode(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @clearChildrenNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'clearChildren'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'clearChildren'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -384,7 +384,7 @@ export function innerHtml(target: Object, propertyKey: string | symbol, descript
 export function innerHtml(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @innerHtmlNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'innerHtml'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'innerHtml'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -410,7 +410,7 @@ export function innerHtmlLight(target: Object, propertyKey: string | symbol, des
 export function innerHtmlLight(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @innerHtmlLightNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'innerHtml', root: 'light'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'innerHtml', root: 'light'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -434,7 +434,7 @@ export function innerHtmlShadow(target: Object, propertyKey: string | symbol, de
 export function innerHtmlShadow(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @innerHtmlShadowNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'innerHtml', root: 'shadow'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'innerHtml', root: 'shadow'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -458,7 +458,7 @@ export function innerText(target: Object, propertyKey: string | symbol, descript
 export function innerText(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @innerTextNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'innerText'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'innerText'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -482,7 +482,7 @@ export function innerTextLight(target: Object, propertyKey: string | symbol, des
 export function innerTextLight(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @innerTextLightNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'innerText', root: 'light'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'innerText', root: 'light'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -505,7 +505,7 @@ export function innerTextShadow(target: Object, propertyKey: string | symbol, de
 export function innerTextShadow(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @innerTextShadowNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'innerText', root: 'shadow'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'innerText', root: 'shadow'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -528,7 +528,7 @@ export function insertBeforeEnd(target: Object, propertyKey: string | symbol, de
 export function insertBeforeEnd(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @beforeEndNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'beforeEnd'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'beforeEnd'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -552,7 +552,7 @@ export function insertBeforeEndLight(target: Object, propertyKey: string | symbo
 export function insertBeforeEndLight(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @beforeEndLightNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'beforeEnd', root: 'light'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'beforeEnd', root: 'light'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -576,7 +576,7 @@ export function insertBeforeEndShadow(target: Object, propertyKey: string | symb
 export function insertBeforeEndShadow(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @beforeEndShadowNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'beforeEnd', root: 'shadow'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'beforeEnd', root: 'shadow'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -600,7 +600,7 @@ export function insertAfterBegin(target: Object, propertyKey: string | symbol, d
 export function insertAfterBegin(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @afterBeginNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'afterBegin'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'afterBegin'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -624,7 +624,7 @@ export function insertAfterBeginLight(target: Object, propertyKey: string | symb
 export function insertAfterBeginLight(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @afterBeginLightNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'afterBegin', root: 'light'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'afterBegin', root: 'light'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -648,7 +648,7 @@ export function replaceChildrenLight(target: Object, propertyKey: string | symbo
 export function replaceChildrenLight(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @replaceChildrenLightNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'replaceChildren', root: 'light'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'replaceChildren', root: 'light'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {
@@ -671,7 +671,7 @@ export function clearChildrenLight(target: Object, propertyKey: string | symbol,
 export function clearChildrenLight(selectorOrOptions?: ApplyNodeSelector | Omit<ApplyNodeOptions, 'position' | 'root'> | Object, maybeOptions?: Omit<ApplyNodeOptions, 'position' | 'root'> | string | symbol, descriptor?: PropertyDescriptor): MethodDecorator | PropertyDescriptor | void {
   // Bare decorator usage: @clearChildrenLightNode
   if (descriptor !== undefined && (typeof maybeOptions === 'symbol' || typeof maybeOptions === 'string')) {
-    return applyNode({position: 'clearChildren', root: 'light'})(selectorOrOptions, maybeOptions, descriptor);
+    return applyNode({position: 'clearChildren', root: 'light'})(selectorOrOptions as Object, maybeOptions, descriptor);
   }
   
   if (typeof selectorOrOptions === 'string' || typeof selectorOrOptions === 'function') {

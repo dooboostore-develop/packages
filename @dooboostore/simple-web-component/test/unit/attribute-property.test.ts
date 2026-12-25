@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { createWindow, mount, uniqueTag } from './dom.ts';
-import { elementDefine, onConnectedBodyShadow, onConnectedBodyLight, attribute, property } from '../../src/index.ts';
+import { elementDefine, onConnectedBodyShadow, onConnectedBodyLight, attribute, property, attrLight, propLight } from '../../src/index.ts';
 
 // 회귀: 문자열 하나는 "자기 자신의 attribute 이름" (예전엔 셀렉터로 해석돼 null)
 test('@attribute(name) on a field reads the attribute on $this', async () => {
@@ -136,5 +136,47 @@ test('bare @property on a field stays a plain own field', async () => {
   el.rows = [1, 2];
   assert.deepStrictEqual(el.rows, [1, 2]);
   assert.ok(Object.prototype.hasOwnProperty.call(el, 'rows'));
+  destroy();
+});
+
+// 회귀: 이름을 생략하면 옵션(root)까지 버려져 light 가 아니라 shadow 쪽 요소에 적용되던 문제
+test('attrLight / propLight without a name keep root: light', async () => {
+  const { w, destroy } = await createWindow();
+  const tag = uniqueTag('light-noname');
+  @elementDefine(tag, { window: w })
+  class El extends w.HTMLElement {
+    @onConnectedBodyShadow render() { return '<input class="s">'; }
+    @attrLight('input') title() { return 'hi'; }
+    @propLight('input') value() { return 'v'; }
+  }
+  const el = await mount<any>(w, tag);
+  el.innerHTML = '<input class="l">';
+  const light = el.querySelector('input'), shadow = el.shadowRoot.querySelector('input');
+  el.title(); el.value();
+  assert.deepStrictEqual([light.getAttribute('title'), light.value], ['hi', 'v']);
+  assert.deepStrictEqual([shadow.getAttribute('title'), shadow.value], [null, '']);
+  destroy();
+});
+
+// README 9. Template Bindings
+test('template bindings read plain fields and call methods, evaluated when the HTML is rendered', async () => {
+  const { w, destroy } = await createWindow();
+  const tag = uniqueTag('bindings');
+  @elementDefine(tag, { window: w })
+  class El extends w.HTMLElement {
+    count = 1; note = '<b>n</b>'; nick = 'kim';
+    increment() { this.count++; }
+    @onConnectedBodyLight render() {
+      return `<button e::click="@increment@()" a::title="'Count is ' + @count@">+1</button><input p::value="@nick@"><p><!--[text @count@ ]--></p><div><!--[html @note@ ]--></div>`;
+    }
+  }
+  const el = await mount<any>(w, tag);
+  assert.strictEqual(el.querySelector('button').title, 'Count is 1');
+  assert.strictEqual(el.querySelector('input').value, 'kim');
+  assert.strictEqual(el.querySelector('p').textContent, '1');
+  assert.strictEqual(el.querySelector('div b').textContent, 'n');
+  el.querySelector('button').click();
+  assert.strictEqual(el.count, 2);
+  assert.strictEqual(el.querySelector('p').textContent, '1', 'evaluated once');
   destroy();
 });

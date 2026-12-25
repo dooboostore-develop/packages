@@ -56,12 +56,6 @@ export default (w: Window) => {
       return { path: '/timer-test' };
     }
 
-    @event('#slot-test-link', 'click')
-    @emitCustomEvent('$this', 'navigate', { attributeName: 'on-navigate' })
-    onSlotTestClick() {
-      return { path: '/slot-test' };
-    }
-
     @event('#rxjs-test-link', 'click')
     @emitCustomEvent('$this', 'navigate', { attributeName: 'on-navigate' })
     onRxjsTestClick() {
@@ -80,10 +74,10 @@ export default (w: Window) => {
       return { path: '/lifecycle-param-test' };
     }
 
-    @event('#around-state-test-link', 'click')
+    @event('#around-test-link', 'click')
     @emitCustomEvent('$this', 'navigate', { attributeName: 'on-navigate' })
-    onAroundStateTestClick() {
-      return { path: '/around-state-test' };
+    onAroundTestClick() {
+      return { path: '/around-test' };
     }
 
     @event('#before-filter-return-test-link', 'click')
@@ -249,11 +243,10 @@ export default (w: Window) => {
             <a id="home-link">Home</a>
             <a id="orders-link">My Orders</a>
             <a id="timer-test-link">Timer Test</a>
-            <a id="slot-test-link">Slot Test</a>
             <a id="rxjs-test-link">RxJS Ops</a>
             <a id="delegate-test-link">Delegate Test</a>
             <a id="lifecycle-test-link">Lifecycle Params</a>
-            <a id="around-state-test-link">Around/State</a>
+            <a id="around-test-link">Around</a>
             <a id="before-filter-return-test-link">Before/Filter/Return</a>
             <a id="observer-hooks-test-link">Observer Hooks</a>
             <a id="message-subject-test-link">Subject Test</a>

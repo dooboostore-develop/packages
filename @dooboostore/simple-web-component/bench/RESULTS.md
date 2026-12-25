@@ -145,7 +145,7 @@ simple-web-component renders by turning state into an HTML string and replacing 
 
 ### What this does not measure
 
-- **The fine-grained paths are not exercised.** The README also offers `@state` (deprecated since) with `<!--[text ...]-->` directives and position-based `applyNode` decorators (`@insertBeforeEnd` and similar) that touch only part of the DOM. A list written that way (for example appending only the new rows) should avoid most of the re-render cost above; it was not measured here, so this file shows the simplest documented path, not the best case.
+- **The fine-grained paths are not exercised.** The README also offers position-based `applyNode` decorators (`@insertBeforeEnd` and similar) that touch only part of the DOM. A list written that way (for example appending only the new rows) should avoid most of the re-render cost above; it was not measured here, so this file shows the simplest documented path, not the best case.
 - Lit is used with its default `map()`, without keyed `repeat()`.
 - Operations are called through the component API, not by dispatching clicks, so event-handling cost is excluded for every implementation.
 

@@ -14,19 +14,17 @@ export default (w: Window) => {
 
   @elementDefine(tag, { window: w })
   class DemoClick extends w.HTMLElement {
-    @state('user') profile = { name: 'kim' };
+    user = { name: 'kim' };
     tt(a: string) { return a; }
 
     @onConnectedBodyShadow
     render() {
       return `
         <demo-clock></demo-clock>                       ← tag completion · hover · go to definition
-        <!--[[ items ]]-->                              ← @appendHtmlSlot('items') (deprecated) completes / jumps here
-        <span>@user.name@</span>                        ← @state (deprecated) / members: completion · hover · definition
+        <p><!--[text @user.name@ ]--></p>              ← members: completion · hover · definition
         <button swc-on-click="$host.tt(4)">             ← $host = DemoClick: completion · definition · parameter hints
                                                           type error: 4 is not a string
         <input swc-on-input="this.value.trim()">        ← this = HTMLInputElement
-        <a title="{{= $appHost.router }}">              ← $appHost / $w / $d / $q … typed from SWC
       `;
     }
   }
@@ -38,15 +36,14 @@ export default (w: Window) => {
 |---|---|
 | `<…` | tags from every `@elementDefine` in the workspace (literal or `const tag = '…'` factory pattern). Customized built-ins (`extends: 'button'`) complete in `is="…"` |
 | inside a tag | that element's attributes (`@attribute`, `@changedAttribute`, `observedAttributes`), `a::` `p::` `e::<event>`, `swc-on-*` |
-| `@x@` | `@state` (deprecated) names and members of the component |
-| `swc-on-*="…"`, `{{= … }}` | `$host` `$appHost` `$w` `$d` `$q` `$qa` `$qi` `$el` … (`$event` `$data` `$detail` in event scripts) |
-| after `.` | members by real type — `$host.` is the component itself, `$appHost.` is `SwcAppInterface`, `@user.` is the state's type |
-| `@appendHtmlSlot('…')` … (deprecated) | slot ids from `<!--[[ id ]]-->` in the same component |
-| hover · go to definition · parameter hints | tags → class, `@x@` / `$host.x` → member, slot → `<!--[[ id ]]-->`, calls in scripts |
-| errors | type errors in `swc-on-*` / `{{= }}` / `@x@`, the same tag defined twice in one package |
-| coloring | `@x@`, `a::` `e::` `p::`, `swc-on-*` (value as JS), `{{= }}`, `<!--[[ ]]-->`, `<!--[html/text ]-->` — VS Code extension only |
+| `@x@` | members of the component |
+| `swc-on-*="…"` | `$host` `$appHost` `$w` `$d` `$q` `$qa` `$qi` `$el` … (`$event` `$data` `$detail` in event scripts) |
+| after `.` | members by real type — `$host.` is the component itself, `$appHost.` is `SwcAppInterface`, `@user.` is the field's type |
+| hover · go to definition · parameter hints | tags → class, `@x@` / `$host.x` → member, calls in scripts |
+| errors | type errors in `swc-on-*` / `@x@`, the same tag defined twice in one package |
+| coloring | `@x@`, `a::` `e::` `p::`, `swc-on-*` (value as JS), `<!--[html/text ]-->` — VS Code extension only |
 
-Nothing is reported as "missing" (slots, selectors, message names, routes) — those can be created at runtime.
+Nothing is reported as "missing" (selectors, message names, routes) — those can be created at runtime.
 
 Types come from your project: the server reads the nearest `tsconfig.json` (and the files it includes, so global `.d.ts` augmentations such as `interface Window { HTMLElement … }` apply).
 

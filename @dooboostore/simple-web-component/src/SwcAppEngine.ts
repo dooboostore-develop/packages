@@ -81,7 +81,7 @@ export class SwcAppEngine {
       if (this._config.onStartedLazyDefineComponent) {
         // console.log('-------->', this._config.onStartedLazyDefineComponent)
         await Promise.all(this._config.onStartedLazyDefineComponent.map(it => {
-          it(this._config.window);
+          it(config.window);
         }))
       }
       if (this._config.onEngineStarted) {

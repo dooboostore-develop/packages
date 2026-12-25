@@ -12,5 +12,5 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts", "../../src/types/window.d.ts"]
 }

@@ -235,7 +235,7 @@ function createFetch(optionsOrUrl: FetchOptions | string): FetchDecorator {
 
     const trigger = (options as { trigger?: string }).trigger;
     const isAfter = trigger === 'after' || (trigger !== 'before' && 'valueKey' in options);
-    const manual = (options as FetchManual).manual;
+    const manual = (options as Partial<FetchManual>).manual;
 
     /**
      * 호출 한 번을 시작한다. 건너뛸 호출(떨어진 뒤 시작 / filter false)이면 null.

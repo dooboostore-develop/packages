@@ -47,7 +47,7 @@ export const PROPERTY_METADATA_KEY = Symbol.for('simple-web-component:property')
  * Returns HTMLElement[] but can include Window and Document for property access
  */
 export const resolvePropertyTargets = (inst: any, selector: PropertySelector, options: PropertyOptions): any[] => {
-  const conf = getElementConfig(inst);
+  const conf = getElementConfig(inst)!;
   const currentWin = conf.window;
   const r = options.root || 'auto';
   const results: any[] = [];
@@ -137,7 +137,7 @@ export const resolvePropertyTargets = (inst: any, selector: PropertySelector, op
  * - @applyProperty((this, helper) => 'selector', 'propertyName') - Function-based selector
  * - Return null/undefined to skip setting
  */
-export function applyProperty<S extends PropertySelector>(selector: S, targetPropertyKey: string | symbol, options?: PropertyOptionsOf<S>): MethodDecorator & PropertyDecorator;
+export function applyProperty<S extends PropertySelector>(selector: S, targetPropertyKey: string | symbol | undefined, options?: PropertyOptionsOf<S>): MethodDecorator & PropertyDecorator;
 export function applyProperty<S extends PropertySelector>(selector: S, options?: PropertyOptionsOf<S>): MethodDecorator & PropertyDecorator;
 export function applyProperty(selector: PropertySelector, targetPropertyKeyOrOptions?: string | symbol | PropertyOptions, options?: PropertyOptions): MethodDecorator {
   return (target: Object, propertyKey: string | symbol, descriptor?: PropertyDescriptor) => {
@@ -154,13 +154,10 @@ export function applyProperty(selector: PropertySelector, targetPropertyKeyOrOpt
       // applyProperty('selector', 'propertyName', options?)
       targetPropertyKey = targetPropertyKeyOrOptions;
       finalOptions = options || {};
-    } else if (targetPropertyKeyOrOptions) {
-      // applyProperty('selector', options)
-      finalOptions = targetPropertyKeyOrOptions;
-      targetPropertyKey = finalOptions.name || propertyKey;
     } else {
-      // applyProperty('selector')
-      targetPropertyKey = propertyKey;
+      // applyProperty('selector', options?) / applyProperty('selector', undefined, options) — 이름은 options.name 또는 필드/메서드 이름
+      finalOptions = targetPropertyKeyOrOptions || options || {};
+      targetPropertyKey = finalOptions.name || propertyKey;
     }
 
     // Store metadata

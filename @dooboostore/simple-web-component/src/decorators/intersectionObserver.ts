@@ -166,13 +166,13 @@ import { ElementDefineLifeCycler, OnConnectedResult, IntersectionObserverSet, In
 import { SwcUtils } from '../utils/Utils';
 
 export class IntersectionObserverLifeCycler implements ElementDefineLifeCycler {
-  private readonly removeObserverCallbacksMap = new WeakMap<Element, Array<{ fn: (target: Element, opts: unknown) => void; target: any; opts: unknown }>>();
+  private readonly removeObserverCallbacksMap = new WeakMap<Element, Array<{ fn: NonNullable<IntersectionObserverMetadata['options']['removeObserver']>; target: any; opts: IntersectionObserverMetadata['options'] }>>();
 
   onConnected(helperHostSet: HelperHostSet): OnConnectedResult | void {
     const inst = helperHostSet.$this;
     const currentWin = helperHostSet.$w;
 
-    const removeObserverCallbacks: Array<{ fn: (target: Element, opts: unknown) => void; target: any; opts: unknown }> = [];
+    const removeObserverCallbacks: Array<{ fn: NonNullable<IntersectionObserverMetadata['options']['removeObserver']>; target: any; opts: IntersectionObserverMetadata['options'] }> = [];
     this.removeObserverCallbacksMap.set(inst, removeObserverCallbacks);
 
     const allMeta = getIntersectionObserverMetadata(inst) ?? [];

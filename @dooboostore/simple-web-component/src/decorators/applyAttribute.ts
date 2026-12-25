@@ -95,7 +95,7 @@ export const getAttributeValue = (inst: any, attrName: string, options?: Attribu
  * Returns HTMLElement[] for attribute operations
  */
 export const resolveAttributeTargets = (inst: any, selector: AttributeSelector, options: AttributeOptions): HTMLElement[] => {
-  const conf = getElementConfig(inst);
+  const conf = getElementConfig(inst)!;
   const currentWin = conf.window;
   const r = options.root || 'auto';
   const results: HTMLElement[] = [];
@@ -181,7 +181,7 @@ export const resolveAttributeTargets = (inst: any, selector: AttributeSelector, 
  * - @applyAttribute((this, helper) => 'selector', 'attrName') - Function-based selector
  * - Return null to remove attribute
  */
-export function applyAttribute<S extends AttributeSelector>(selector: S, targetAttributeName: string, options?: AttributeOptionsOf<S>): MethodDecorator & PropertyDecorator;
+export function applyAttribute<S extends AttributeSelector>(selector: S, targetAttributeName: string | undefined, options?: AttributeOptionsOf<S>): MethodDecorator & PropertyDecorator;
 export function applyAttribute<S extends AttributeSelector>(selector: S, options?: AttributeOptionsOf<S>): MethodDecorator & PropertyDecorator;
 export function applyAttribute(selector: AttributeSelector, targetAttributeNameOrOptions?: string | AttributeOptions, options?: AttributeOptions): MethodDecorator {
   return (target: Object, propertyKey: string | symbol, descriptor?: PropertyDescriptor) => {
@@ -199,13 +199,10 @@ export function applyAttribute(selector: AttributeSelector, targetAttributeNameO
       // applyAttribute('selector', 'attrName', options?)
       targetAttributeName = targetAttributeNameOrOptions;
       finalOptions = options || {};
-    } else if (targetAttributeNameOrOptions) {
-      // applyAttribute('selector', options)
-      finalOptions = targetAttributeNameOrOptions;
-      targetAttributeName = finalOptions.name || String(propertyKey);
     } else {
-      // applyAttribute('selector')
-      targetAttributeName = String(propertyKey);
+      // applyAttribute('selector', options?) / applyAttribute('selector', undefined, options) — 이름은 options.name 또는 필드/메서드 이름
+      finalOptions = targetAttributeNameOrOptions || options || {};
+      targetAttributeName = finalOptions.name || String(propertyKey);
     }
 
     // Store metadata

@@ -4,11 +4,10 @@ import CheckoutPage from './CheckoutPage';
 import HomePage from './HomePage';
 import OrdersPage from './OrdersPage';
 import TimerTestPage from './TimerTestPage';
-import SlotTestPage from './SlotTestPage';
 import RxjsOperatorsTestPage from './RxjsOperatorsTestPage';
 import EventDelegateTestPage from './EventDelegateTestPage';
 import LifecycleParamTestPage from './LifecycleParamTestPage';
-import AroundStateTestPage from './AroundStateTestPage';
+import AroundTestPage from './AroundTestPage';
 import BeforeFilterReturnTestPage from './BeforeFilterReturnTestPage';
 import ObserverHooksTestPage from './ObserverHooksTestPage';
 import MessageSubjectTestPage from './MessageSubjectTestPage';
@@ -22,7 +21,7 @@ import {CartService} from '../services/CartService';
 import {OrderService} from '../services/OrderService';
 import {ProductService} from '../services/ProductService';
 
-export { CartPage, ProductPage, CheckoutPage, HomePage, OrdersPage, TimerTestPage, SlotTestPage, RxjsOperatorsTestPage, EventDelegateTestPage, LifecycleParamTestPage, AroundStateTestPage, BeforeFilterReturnTestPage, ObserverHooksTestPage, MessageSubjectTestPage, FetchTestPage, ParamDomStorageTestPage, RouteFieldTestPage };
+export { CartPage, ProductPage, CheckoutPage, HomePage, OrdersPage, TimerTestPage, RxjsOperatorsTestPage, EventDelegateTestPage, LifecycleParamTestPage, AroundTestPage, BeforeFilterReturnTestPage, ObserverHooksTestPage, MessageSubjectTestPage, FetchTestPage, ParamDomStorageTestPage, RouteFieldTestPage };
 
 /**
  * Root Router Factory - Main routing hub
@@ -87,7 +86,7 @@ export const rootRouterFactory = (w: Window) => {
       return 'done';
     }
 
-    @subscribeSwcAppRouteChange(['', '/', '/product/{id}', '/cart', '/checkout', '/orders', '/timer-test', '/slot-test', '/rxjs-operators-test', '/event-delegate-test', '/lifecycle-param-test', '/around-state-test', '/before-filter-return-test', '/observer-hooks-test', '/message-subject-test', '/fetch-test', '/param-dom-storage-test', '/route-field-test', '/route-field-test/{userId}'])
+    @subscribeSwcAppRouteChange(['', '/', '/product/{id}', '/cart', '/checkout', '/orders', '/timer-test', '/rxjs-operators-test', '/event-delegate-test', '/lifecycle-param-test', '/around-test', '/before-filter-return-test', '/observer-hooks-test', '/message-subject-test', '/fetch-test', '/param-dom-storage-test', '/route-field-test', '/route-field-test/{userId}'])
     @innerHtmlLight
     routeChanged(routerPathSet: RouterEventType) {
       if (['', '/'].includes(routerPathSet.path)) {
@@ -100,16 +99,14 @@ export const rootRouterFactory = (w: Window) => {
         return `<swc-example-commerce-orders-page/>`;
       } else if (['/timer-test'].includes(routerPathSet.path)) {
         return `<swc-example-timer-test-page/>`;
-      } else if (['/slot-test'].includes(routerPathSet.path)) {
-        return `<swc-example-slot-test-page/>`;
       } else if (['/rxjs-operators-test'].includes(routerPathSet.path)) {
         return `<swc-example-rxjs-operators-test-page/>`;
       } else if (['/event-delegate-test'].includes(routerPathSet.path)) {
         return `<swc-example-event-delegate-test-page/>`;
       } else if (['/lifecycle-param-test'].includes(routerPathSet.path)) {
         return `<swc-example-lifecycle-param-test-page/>`;
-      } else if (['/around-state-test'].includes(routerPathSet.path)) {
-        return `<swc-example-around-state-test-page/>`;
+      } else if (['/around-test'].includes(routerPathSet.path)) {
+        return `<swc-example-around-test-page/>`;
       } else if (['/before-filter-return-test'].includes(routerPathSet.path)) {
         return `<swc-example-before-filter-return-test-page/>`;
       } else if (['/observer-hooks-test'].includes(routerPathSet.path)) {
@@ -164,4 +161,4 @@ export const rootRouterFactory = (w: Window) => {
   return tagName;
 };
 
-export const pageFactories = [CartPage, ProductPage, CheckoutPage, HomePage, OrdersPage, TimerTestPage, SlotTestPage, RxjsOperatorsTestPage, EventDelegateTestPage, LifecycleParamTestPage, AroundStateTestPage, BeforeFilterReturnTestPage, ObserverHooksTestPage, MessageSubjectTestPage, FetchTestPage, ParamDomStorageTestPage, RouteFieldTestPage, rootRouterFactory];
+export const pageFactories = [CartPage, ProductPage, CheckoutPage, HomePage, OrdersPage, TimerTestPage, RxjsOperatorsTestPage, EventDelegateTestPage, LifecycleParamTestPage, AroundTestPage, BeforeFilterReturnTestPage, ObserverHooksTestPage, MessageSubjectTestPage, FetchTestPage, ParamDomStorageTestPage, RouteFieldTestPage, rootRouterFactory];
