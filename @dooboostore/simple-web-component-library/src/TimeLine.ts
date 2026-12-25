@@ -67,6 +67,13 @@ export function clampView(from: number, size: number, min: number, max: number, 
   return [start, start + shown];
 }
 
+/** the span before (-1) or after (1) the picked one, by start; the first or the last when none is picked. Fixed ones, and those of no track, cannot be picked */
+export function spanBeside(spans: TimeLineSpan[], tracks: TimeLineTrack[], picked: string | null, direction: 1 | -1): TimeLineSpan | undefined {
+  const free = spans.filter((s) => !s.fixed && tracks.some((t) => t.id === s.track)).sort((a, b) => a.start - b.start);
+  const now = free.findIndex((s) => s.id === picked);
+  return free[now < 0 && direction < 0 ? free.length - 1 : now + direction];
+}
+
 export default (w: Window): TimeLineCtor => {
   const existing = w.customElements.get(tagName);
   if (existing) return existing as unknown as TimeLineCtor;
@@ -219,7 +226,8 @@ export default (w: Window): TimeLineCtor => {
       if (!this.head) return;
       this.head.style.transform = `translateX(${this.x(this.value)}px)`;
       this.setAttribute('aria-valuenow', String(this.value));
-      this.setAttribute('aria-valuetext', this.formatTick(this.value));
+      const picked = this._spans.find((s) => s.id === this._selected);
+      this.setAttribute('aria-valuetext', [this.formatTick(this.value), picked?.label].filter(Boolean).join(', '));
     }
 
     private draw() {
@@ -343,8 +351,7 @@ export default (w: Window): TimeLineCtor => {
       } else if (this.edge) {
         const { span, side } = this.edge;
         const range = { start: this.edge.start, end: this.edge.end, [side]: Math.min(this._max, Math.max(this._min, this.at(x))) };
-        const change = { id: span.id, start: range.start, end: range.end, previous: { start: span.start, end: span.end } };
-        if (range.start < range.end && (this.canChange?.(change) ?? true)) { Object.assign(this.edge, range); this.redraw(); }
+        if (this.changeTo(span, range)) { Object.assign(this.edge, range); this.redraw(); }
       } else if (this.scrubbing) this.scrub(x);
     }
 
@@ -367,6 +374,12 @@ export default (w: Window): TimeLineCtor => {
       if (keep && (start !== span.start || end !== span.end)) this.emit('span-change', { id: span.id, start, end, previous: { start: span.start, end: span.end } });
     }
 
+    /** the change to tell, or null when it is not allowed */
+    private changeTo(span: TimeLineSpan, { start, end }: { start: number; end: number }) {
+      const change = { id: span.id, start, end, previous: { start: span.start, end: span.end } };
+      return start < end && (this.canChange?.(change) ?? true) ? change : null;
+    }
+
     private scrub(x: number) { this.value = this.at(Math.min(this.width, Math.max(0, x))); this.emit('input', { value: this.value }); }
 
     @event('#view', 'wheel', { root: 'shadow' })
@@ -380,9 +393,21 @@ export default (w: Window): TimeLineCtor => {
 
     @event('keydown', { root: 'light' })
     onKey(e: KeyboardEvent) {
-      const move = ({ ArrowLeft: this.value - this._step, ArrowRight: this.value + this._step, Home: this._min, End: this._max } as Record<string, number>)[e.key];
-      if (move === undefined || e.defaultPrevented) return;
+      if (e.defaultPrevented) return;
+      const side = ({ '[': 'start', ']': 'end' } as Record<string, 'start' | 'end'>)[e.key];
+      if (side) {
+        const span = this._spans.find((s) => s.id === this._selected && !s.fixed);
+        if (!span || e.metaKey || this.pointers.size) return;
+        e.preventDefault();
+        const change = this.changeTo(span, { start: span.start, end: span.end, [side]: this.value });
+        if (change && change[side] !== span[side]) this.emit('span-change', change);
+        return;
+      }
+      const beside = e.key === 'ArrowUp' || e.key === 'ArrowDown' ? spanBeside(this._spans, this._tracks, this._selected, e.key === 'ArrowUp' ? -1 : 1) : undefined;
+      const move = beside?.start ?? ({ ArrowLeft: this.value - this._step, ArrowRight: this.value + this._step, Home: this._min, End: this._max } as Record<string, number>)[e.key];
+      if (move === undefined) return;
       e.preventDefault();
+      if (beside) { this.selected = beside.id; this.emit('span-select', { id: beside.id }); }
       this.value = move;
       this.emit('input', { value: this.value });
       this.emit('change', { value: this.value });

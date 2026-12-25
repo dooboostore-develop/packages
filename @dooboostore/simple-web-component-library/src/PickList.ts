@@ -16,6 +16,7 @@ export default (w: Window): PickListCtor => {
   class PickListImpl extends w.HTMLElement implements PickList {
     private _items: PickListItem[] = [];
     private _value: string | null = null;
+    private tagged = false; // the rows came from tags: when the last tag goes, so do they
     @queryShadow('#rows') private box!: HTMLElement;
 
     get items() { return this._items; }
@@ -49,7 +50,8 @@ export default (w: Window): PickListCtor => {
     @mutationObserverLight({ childList: true, attributes: true, subtree: true })
     collect() {
       const items = [...this.querySelectorAll(':scope > pick-item')];
-      if (items.length) this.items = items.map((el) => ({ id: el.id, label: el.getAttribute('label') ?? el.id, note: el.getAttribute('note') ?? undefined }));
+      if (items.length || this.tagged) this.items = items.map((el) => ({ id: el.id, label: el.getAttribute('label') ?? el.id, note: el.getAttribute('note') ?? undefined }));
+      this.tagged = items.length > 0;
     }
 
     @replaceChildren('#rows')

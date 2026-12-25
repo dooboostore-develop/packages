@@ -264,7 +264,7 @@ Public methods: `zoom(factor)` (closer when > 1, around the head), `redraw()` (a
 | `span-select` | `{ id }` | A span was clicked |
 | `span-change` | `{ id, start, end, previous }` | An edge was let go somewhere else |
 
-Drag moves the head, wheel moves along, `Ctrl` + wheel or a pinch zooms, `←` `→` `Home` `End` move the head. Moving the head does not redraw the rows, so `value` can be set on every frame.
+Drag moves the head, wheel moves along, `Ctrl` + wheel or a pinch zooms, `←` `→` `Home` `End` move the head. `↑` `↓` pick the span before or after (by start) and put the head at its start; `[` and `]` move the start or the end of the picked span to the head. Moving the head does not redraw the rows, so `value` can be set on every frame.
 
 CSS variables: `--time-line-text`, `--time-line-muted`, `--time-line-grid`, `--time-line-head`, `--time-line-focus`, `--time-line-label-width` (default `120px`).
 

@@ -39,7 +39,7 @@
 | `span-select` | `{ id }` | 구간을 눌렀을 때 |
 | `span-change` | `{ id, start, end, previous }` | 가장자리를 다른 자리에 놓았을 때 |
 
-끌면 머리가 움직이고, 휠은 옆으로 옮기고, `Ctrl` + 휠이나 두 손가락은 확대한다. `←` `→` `Home` `End` 는 머리를 옮긴다. 머리를 옮길 때 줄은 다시 그리지 않으므로 `value` 는 매 프레임 넣어도 된다.
+끌면 머리가 움직이고, 휠은 옆으로 옮기고, `Ctrl` + 휠이나 두 손가락은 확대한다. `←` `→` `Home` `End` 는 머리를 옮긴다. `↑` `↓` 는 앞 · 뒤 구간을 (시작 차례로) 고르고 머리를 그 시작에 둔다. `[` `]` 는 고른 구간의 시작 · 끝을 머리 자리로 옮긴다. 머리를 옮길 때 줄은 다시 그리지 않으므로 `value` 는 매 프레임 넣어도 된다.
 
 CSS 변수: `--time-line-text`, `--time-line-muted`, `--time-line-grid`, `--time-line-head`, `--time-line-focus`, `--time-line-label-width` (기본 `120px`).
 
