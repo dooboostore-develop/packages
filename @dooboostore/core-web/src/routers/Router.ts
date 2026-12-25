@@ -46,6 +46,8 @@ export abstract class Router<T = any> {
   private scrollPositions?: Map<string, number>;
   private scrollKey?: string;
   private scrollRestoreCancel?: () => void;
+  // window 에 건 리스너를 떼는 함수들 (destroy 용)
+  private listenerOffs: (() => void)[] = [];
 
   constructor(config: RouterConfig<any>) {
     this._config = config;
@@ -69,7 +71,7 @@ export abstract class Router<T = any> {
       routeData = {...this.getRouteData(), triggerPoint: 'first-end'};
       this.behaviorSubject = new BehaviorSubject<RouterEventType>(routeData);
     }
-    this.config.window.addEventListener('popstate', (event: PopStateEvent) => {
+    const onPopState = (event: PopStateEvent) => {
       // console.log('----->', event.state)
       this.saveScroll(); // 떠나는 entry 의 위치 (manual 이라 브라우저는 아직 스크롤 안 했다)
       // noEventAndPublish 마커가 있으면 이벤트 발행하지 않음
@@ -91,7 +93,18 @@ export abstract class Router<T = any> {
           }
         });
       // }
-    })
+    };
+    this.config.window.addEventListener('popstate', onPopState);
+    this.listenerOffs.push(() => this.config.window.removeEventListener('popstate', onPopState));
+  }
+
+  /**
+   * window 에 건 리스너를 떼고 진행 중인 스크롤 복원을 멈춘다. 라우터를 버릴 때 부른다 —
+   * 안 부르면 window 가 라우터를 계속 붙잡는다. 이후 뒤로/앞으로 가기는 이 라우터에 오지 않는다.
+   */
+  destroy(): void {
+    this.scrollRestoreCancel?.();
+    this.listenerOffs.splice(0).forEach(off => off());
   }
 
   get value() {
@@ -287,9 +300,17 @@ export abstract class Router<T = any> {
       if (Array.isArray(saved)) this.scrollPositions = new Map(saved);
     } catch (e) {}
     this.syncScrollKey(); // 처음 entry 에도 키
-    w.addEventListener('pagehide', () => {
-      this.saveScroll();
+    const store = () => {
       try { w.sessionStorage?.setItem(ROUTER_SCROLL_STORAGE, JSON.stringify([...this.scrollPositions!])); } catch (e) {}
+    };
+    const onPageHide = () => {
+      this.saveScroll();
+      store();
+    };
+    w.addEventListener('pagehide', onPageHide);
+    this.listenerOffs.push(() => {
+      w.removeEventListener('pagehide', onPageHide);
+      store(); // 다음 라우터가 이어서 쓰게
     });
   }
 

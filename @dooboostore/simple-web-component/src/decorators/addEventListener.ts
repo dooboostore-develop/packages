@@ -1368,19 +1368,19 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
     const allMeta = getAddEventListenerMetadata(inst) ?? [];
     const { delegateListeners, nonDelegateListeners, mutationDelegateListeners } = this.classifyListeners(allMeta);
 
-    // ── delegate 리스너: type+root 키로 그룹핑 → unified handler ──
+    // ── delegate 리스너: type+root+capture+passive 키로 그룹핑 → unified handler ──
     const groups = new Map<string, AddEventListenerMetadata[]>();
     for (const meta of delegateListeners) {
-      const key = `${meta.type}:${meta.options.root || 'auto'}`;
+      const key = JSON.stringify([meta.type, meta.options.root || 'auto', !!meta.options.capture, meta.options.passive]);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(meta);
     }
 
-    groups.forEach((metaList, key) => {
-      const ci = key.indexOf(':');
-      const type = key.slice(0, ci);
-      const r = key.slice(ci + 1);
-      const opts = { capture: metaList[0].options.capture, once: metaList[0].options.once, passive: metaList[0].options.passive };
+    groups.forEach(metaList => {
+      const type = metaList[0].type;
+      const r = metaList[0].options.root || 'auto';
+      // once 는 리스너를 함께 쓰는 다른 핸들러까지 떼어 버리므로 네이티브에 넘기지 않고 핸들러별로 센다
+      const opts = { capture: metaList[0].options.capture, passive: metaList[0].options.passive };
 
       const roots: (HTMLElement | ShadowRoot)[] = [];
       if (r === 'auto') roots.push(inst.shadowRoot || inst);
@@ -1390,13 +1390,15 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
 
       for (const br of roots) {
         const sorted = [...metaList].sort((a, b) => (b.options.stopPropagation ? 1 : 0) - (a.options.stopPropagation ? 1 : 0));
+        const done = new Set<AddEventListenerMetadata>(); // 이미 불린 once 핸들러
         const handler = async (event: Event) => {
           // shadow 경계를 넘는(composed) 이벤트는 네이티브 dispatch가 끝나면(= 아래 루프에서
           // 첫 await가 제어권을 넘기는 순간, 브라우저는 비동기 리스너를 기다리지 않고 dispatch를
           // 마저 진행/종료한다) event.target/closest()가 더 이상 신뢰할 수 없어진다. 그래서 같은
           // selector를 공유하는 핸들러가 여러 개일 때 두 번째 이후 핸들러는 매칭이 깨질 수 있다 —
           // await 전에 전부 동기적으로 먼저 매칭해둔다.
-          const matches = sorted.map(m => ({ m, matchedEl: (event.target as HTMLElement)?.closest(m.selector as string) }));
+          const matches = sorted.filter(m => !done.has(m)).map(m => ({ m, matchedEl: (event.target as HTMLElement)?.closest(m.selector as string) }));
+          for (const { m, matchedEl } of matches) if (m.options.once && matchedEl && (br as any).contains(matchedEl)) done.add(m);
           for (const { m, matchedEl } of matches) {
             if (matchedEl && (br as any).contains(matchedEl)) {
               const helper = (m.options.filter || m.options.before || m.options.finally) ? SwcUtils.getHelperAndHostSet(matchedEl as HTMLElement, currentWin) : undefined;
@@ -1523,8 +1525,8 @@ export class EventListenerLifeCycler implements ElementDefineLifeCycler {
             const unbindEl = (el: Element) => { if (boundSet!.has(el))  { this.unbindDirect(helperHostSet, el, m); boundSet!.delete(el); } };
 
             for (const mut of mutations) {
-              Array.from(mut.addedNodes   || []).forEach(n => { if (n.nodeType !== 1) return; if (matchesSel(n)) bindEl(n as Element); else if (!isThis && typeof m.selector === 'string') (n as Element).querySelectorAll?.(m.selector).forEach(bindEl); });
-              Array.from(mut.removedNodes || []).forEach(n => { if (n.nodeType !== 1) return; const el = n as Element; if (matchesSel(el)) unbindEl(el); else if (!isThis && typeof m.selector === 'string') el.querySelectorAll?.(m.selector).forEach(unbindEl); });
+              Array.from(mut.addedNodes   || []).forEach(n => { if (n.nodeType !== 1) return; if (matchesSel(n)) bindEl(n as Element); if (!isThis && typeof m.selector === 'string') (n as Element).querySelectorAll?.(m.selector).forEach(bindEl); });
+              Array.from(mut.removedNodes || []).forEach(n => { if (n.nodeType !== 1) return; const el = n as Element; if (matchesSel(el)) unbindEl(el); if (!isThis && typeof m.selector === 'string') el.querySelectorAll?.(m.selector).forEach(unbindEl); });
             }
           }
         };

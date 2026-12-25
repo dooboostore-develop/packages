@@ -7,6 +7,11 @@ type AttributeEaTarget = { nodeType: 'element', node: Element, types: AttributeE
 
 type EaTarget = HtmlTextEaTarget | AttributeEaTarget;
 
+// 렌더된 지시문을 호스트별로 기억한다 — 값이 바뀔 때마다 DOM 전체를 다시 훑지 않게.
+// 노드는 약하게만 잡는다: 화면에서 치운 노드는 GC 되면 빠지고, 뗐다가 다시 붙인 노드는 계속 갱신된다.
+type Registry = { refs: WeakRef<Node>[], targets: WeakMap<Node, EaTarget> };
+const registries = new WeakMap<Element, Registry>();
+
 export class ElementApply {
   private id: string;
   private el: Element;
@@ -53,27 +58,20 @@ export class ElementApply {
 
 
   getTarget(node: Node, id: string): EaTarget | undefined {
-    if (
-      node.nodeType === this.window.Node.COMMENT_NODE ||
-      (node as Comment).data?.trim?.()?.startsWith(`ea:${this.id}:start:html`) ||
-      (node as Comment).data?.trim?.()?.startsWith(`ea:${this.id}:start:text`)
-    ) {
-      const fullStr = (node as Comment).data?.trim?.();
-      let [prefix, ...rest] = fullStr?.split(' ') ?? [];
-      prefix = prefix.trim?.();
-      const script = rest.join(' ');
-      const [eaPrefix, eaId, startEnd, type] = prefix?.split(':') ?? [];
-
-      const endPrefix = `${eaPrefix}:${eaId}:end:${type}`;
+    if (node.nodeType === this.window.Node.COMMENT_NODE) {
+      const data = (node as Comment).data.trim();
+      // 이 컴포넌트(id)의 시작 주석만. 끝 주석이나 자식 컴포넌트의 주석까지 잡으면 엉뚱한 구간을 지우거나 남의 값을 덮어쓴다
+      const type = (['html', 'text'] as const).find(it => data.startsWith(`ea:${id}:start:${it}`));
+      if (!type) return;
+      const script = data.split(' ').slice(1).join(' ');
+      const endPrefix = `ea:${id}:end:${type}`;
       let next = node.nextSibling;
       while (next) {
-        if (next.nodeType === this.window.Node.COMMENT_NODE && (next as Comment).data?.trim?.()?.startsWith(endPrefix)) {
-          return {nodeType: 'comment', type: type as 'html' | 'text', start: node as Comment, end: next as Comment, script: script ?? '', variables: this.findVariables(script)};
+        if (next.nodeType === this.window.Node.COMMENT_NODE && (next as Comment).data.trim().startsWith(endPrefix)) {
+          return {nodeType: 'comment', type, start: node as Comment, end: next as Comment, script, variables: this.findVariables(script)};
         }
         next = next.nextSibling;
       }
-
-
     } else if (node.nodeType === this.window.Node.ELEMENT_NODE) {
       const aa = (node as Element).getAttributeNames().filter(name => {
         return name.startsWith(`ea:${id}:attribute:`) || name.startsWith(`ea:${id}:event:`) || name.startsWith(`ea:${id}:property:`);
@@ -106,13 +104,17 @@ export class ElementApply {
   }
 
 
-  findAllTarget(): (EaTarget)[] {
-    const targetRoots: Node[] = [this.el];
-    if (this.el.shadowRoot) {
+  /** roots 를 주면 그 노드들만(자신 포함), 없으면 컴포넌트 전체를 훑는다 */
+  findAllTarget(roots?: Node[]): (EaTarget)[] {
+    const targetRoots: Node[] = roots ?? [this.el];
+    if (!roots && this.el.shadowRoot) {
       targetRoots.push(this.el.shadowRoot);
     }
     const targets: EaTarget[] = [];
     targetRoots.forEach(el => {
+      if (el.nodeType === this.window.Node.TEXT_NODE) return;
+      const self = roots && this.getTarget(el, this.id);
+      if (self) targets.push(self);
       const walker = this.document.createTreeWalker(el, this.window.NodeFilter.SHOW_ELEMENT | this.window.NodeFilter.SHOW_COMMENT, {
         acceptNode: (node) => {
           const target = this.getTarget(node, this.id);
@@ -131,6 +133,30 @@ export class ElementApply {
     return targets;
   }
 
+
+  private remember(targets: EaTarget[], reset: boolean) {
+    let registry = registries.get(this.el);
+    if (reset || !registry) registries.set(this.el, registry = {refs: [], targets: new WeakMap()});
+    for (const it of targets) {
+      const node = it.nodeType === 'comment' ? it.start : it.node;
+      if (!registry.targets.has(node)) registry.refs.push(new WeakRef<Node>(node));
+      registry.targets.set(node, it);
+    }
+  }
+
+  /** 기억해 둔 지시문 중 지금 컴포넌트 안에 있는 것 (variableName 을 주면 그 이름을 쓰는 것만) */
+  private findRemembered(registry: Registry, variableName?: string): EaTarget[] {
+    const targets: EaTarget[] = [];
+    registry.refs = registry.refs.filter(ref => {
+      const node = ref.deref();
+      const target = node && registry.targets.get(node);
+      if (!target) return false;
+      const used = !variableName || (target.nodeType === 'comment' ? target.variables : target.types.flatMap(it => it.variables)).includes(variableName);
+      if (used && (this.el.contains(node) || this.el.shadowRoot?.contains(node))) targets.push(target);
+      return true;
+    });
+    return targets;
+  }
 
   replaceChildren(target: HtmlTextEaTarget, data: string) {
     let next = target.start.nextSibling;
@@ -160,11 +186,24 @@ export class ElementApply {
       property?: boolean,
     },
     target?: 'noInitialized', context?: { [key: string]: any }, bind?: any,
+    /** 방금 넣은 노드들 — 주면 그 안만 훑는다 */
+    nodes?: Node[],
   }) {
     const element = this.el;
     const id = this.id;
 
-    const targets = this.findAllTarget();
+    // 첫 렌더(전체 훑기) 전이나 연결이 끊긴 뒤에는 기억한 것이 없다 → 그때는 매번 훑는다
+    const registry = registries.get(this.el);
+    let targets: EaTarget[];
+    if (config?.nodes) {
+      targets = this.findAllTarget(config.nodes);
+      if (registry) this.remember(targets, false);
+    } else if (config?.targetVariableName) {
+      targets = registry ? this.findRemembered(registry, config.targetVariableName) : this.findAllTarget();
+    } else {
+      targets = this.findAllTarget();
+      this.remember(targets, true);
+    }
 
 
     for (let it of targets) {
@@ -263,12 +302,14 @@ export class ElementApply {
   }
 
   removeAllEventListener() {
-    const m = this.findAllTarget().filter(it => it.nodeType === 'element').flatMap(it => it.types.map(sit => ({...sit, node: it.node})).filter(it => it.type === 'event'));
+    const registry = registries.get(this.el);
+    const m = (registry ? this.findRemembered(registry) : this.findAllTarget()).filter(it => it.nodeType === 'element').flatMap(it => it.types.map(sit => ({...sit, node: it.node})).filter(it => it.type === 'event'));
     m.forEach(tit => {
       if (tit.node[`__ea_event_${tit.name}-callback`]) {
         tit.node.removeEventListener(tit.name, tit.node[`__ea_event_${tit.name}-callback`]);
       }
     })
+    registries.delete(this.el); // 다시 연결되면 새로 렌더하며 다시 기억한다
   }
 
   static htmlDataSet(id: string, script: string) {

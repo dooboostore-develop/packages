@@ -1,7 +1,8 @@
 import {OptionalType, ReflectUtils} from '@dooboostore/core';
 import {ensureInit, getElementConfig} from './elementDefine';
 import {SwcUtils} from "../utils/Utils";
-import {NodeSlot} from "@dooboostore/core-web";
+import {ElementApply, NodeSlot} from "@dooboostore/core-web";
+import {findAllStateMetadata} from "./state";
 import {HelperHostSet} from "../types";
 /*
 <!-- beforebegin -->
@@ -127,16 +128,23 @@ export function applySlot(targetId: string, opt: OptionalType<ApplySlotOptions, 
         } else if (typeof res === 'object') {
           nodes.push(res);
         }
-        SwcUtils.projectProcessHtml(swcId, nodes, currentDoc);
-        return nodes;
+        return SwcUtils.projectProcessHtml(swcId, nodes, currentDoc).flatMap(it => it.nodeType === 11 ? Array.from(it.childNodes) : [it]);
       }
+
+      const applyNodes = (nodes: Node[]) => {
+        applyToDom(host, swcId, targetId, options.position, nodes);
+        // applyNode 와 같이 넣은 노드 안의 지시문을 바로 적용한다 (그래야 이후 @state 변경도 따라간다)
+        const context: any = {...hostSet};
+        findAllStateMetadata(this).forEach(it => { context[it.name] = (this as any)[it.propertyKey]; });
+        new ElementApply(this, {id: swcId}).apply({nodes, target: 'noInitialized', context, bind: this});
+      };
 
       const fallbackNodes: Node[] = [];
       if (options.fallback) {
         const res: string | Node = options.fallback.call(this, hostSet);
         const nodes: Node[] = resToNodes(res);
         fallbackNodes.push(...nodes);
-        applyToDom(host, swcId, targetId, options.position, nodes);
+        applyNodes(nodes);
       }
 
       /**
@@ -161,14 +169,14 @@ export function applySlot(targetId: string, opt: OptionalType<ApplySlotOptions, 
           const extracted = extractValue(asyncRes);
           const nodes = resToNodes(extracted)
           fallbackNodes.forEach((it: any) => it.remove());
-          applyToDom(host, swcId, targetId, options.position, nodes);
+          applyNodes(nodes);
         });
         SwcUtils.getAppHost(this)?._trackRender?.(rendered);
         return rendered;
       } else {
         const extracted = extractValue(res);
         const nodes: Node[] = resToNodes(extracted);
-        applyToDom(host, swcId, targetId, options.position, nodes);
+        applyNodes(nodes);
       }
     };
   };

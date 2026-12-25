@@ -125,7 +125,6 @@ export const findAllRequestAnimationFrameMetadata = (target: any): RequestAnimat
 export class RequestAnimationFrameLifeCycler implements ElementDefineLifeCycler {
   onConnected(helperHostSet: HelperHostSet): void {
     const inst = helperHostSet.$this;
-    inst.__swc_requestAnimationFrameIds = []; // 재연결 대비 리셋
     const entries = getActiveEntries(inst);
     for (const meta of findAllRequestAnimationFrameMetadata(inst)) {
       if (meta.options.type !== 'onConnected') continue; // returnValue 타입은 수동 호출을 기다림

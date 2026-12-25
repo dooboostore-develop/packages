@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import { createWindow, mount, sleep, uniqueTag } from './dom.ts';
 import {
   elementDefine, onConnectedBodyLight, onConnectedBodyShadow, event, state, applySlot, clearSlot, prependHtmlSlot, prependTextSlot,
-  appendHtmlSlot, appendTextSlot, replaceChildrenHtmlSlot, replaceChildrenTextSlot, replaceChildrenSlot
+  appendHtmlSlot, appendTextSlot, replaceChildrenHtmlSlot, replaceChildrenTextSlot, replaceChildrenSlot, insertBeforeEnd, replaceChildren, applyNode
 } from '../../src/index.ts';
 
 const html = (n: any) => n.innerHTML.replace(/<!--.*?-->/g, '').replace(/\s+/g, ' ').trim();
@@ -199,5 +199,116 @@ test('state: README example — text directive expression, e::click method call,
   el.shadowRoot.querySelector('button').click();
   assert.strictEqual(el.count, 2);
   assert.strictEqual(p(), 'Count: 2');
+  destroy();
+});
+
+// ─── 지시문 위치 기억: 값을 바꿀 때 DOM 전체를 다시 훑지 않는다 ───
+
+test('state: assignment does not walk the DOM again, and follows nodes added, removed and put back', async () => {
+  const { w, destroy } = await createWindow();
+  const tag = uniqueTag('state-remember');
+  @elementDefine(tag, { window: w })
+  class El extends w.HTMLElement {
+    @state count = 0;
+    @onConnectedBodyLight render() { return `<b><!--[text @count@ ]--></b><ul></ul><p><!--[[ s ]]--></p>`; }
+    @insertBeforeEnd('ul') add() { return `<li><!--[text @count@ ]--></li>`; }
+    @appendHtmlSlot('s') addSlot() { return `<i><!--[text @count@ ]--></i>`; }
+  }
+  const el = await mount<any>(w, tag);
+  el.count = 1;
+  el.add();
+  el.addSlot();
+  assert.strictEqual(el.querySelector('li').textContent, '1');
+  assert.strictEqual(el.querySelector('i').textContent, '1');
+
+  const original = w.document.createTreeWalker;
+  let walks = 0;
+  w.document.createTreeWalker = function (...args: any[]) { walks++; return original.apply(this, args); };
+  el.count = 2;
+  assert.strictEqual(walks, 0);
+  w.document.createTreeWalker = original;
+  assert.deepStrictEqual([...el.querySelectorAll('b, li, i')].map((it: any) => it.textContent), ['2', '2', '2']);
+
+  const li = el.querySelector('li');
+  li.remove();
+  el.count = 3;
+  assert.strictEqual(li.textContent, '2');
+  el.querySelector('ul').append(li);
+  el.count = 4;
+  assert.strictEqual(li.textContent, '4');
+
+  // 떼었다 다시 붙이면 새로 렌더된 쪽을 따라간다
+  el.remove();
+  el.count = 5;
+  w.document.body.append(el);
+  await sleep(30);
+  el.count = 6;
+  assert.strictEqual(el.querySelector('b').textContent, '6');
+  destroy();
+});
+
+test('state: two directives under one parent both render and update', async () => {
+  const { w, destroy } = await createWindow();
+  const tag = uniqueTag('state-siblings');
+  @elementDefine(tag, { window: w })
+  class El extends w.HTMLElement {
+    @state a = 'A';
+    @state b = 'B';
+    @onConnectedBodyLight render() { return `<p><!--[text @a@ ]--><em>-</em><!--[text @b@ ]--></p>`; }
+  }
+  const el = await mount<any>(w, tag);
+  assert.strictEqual(el.textContent, 'A-B');
+  el.a = 'A2';
+  el.b = 'B2';
+  assert.strictEqual(el.textContent, 'A2-B2');
+  destroy();
+});
+
+test('state: a parent does not overwrite a light DOM child that uses the same state name', async () => {
+  const { w, destroy } = await createWindow();
+  const child = uniqueTag('state-child');
+  const parent = uniqueTag('state-parent');
+  @elementDefine(child, { window: w })
+  class Child extends w.HTMLElement {
+    @state count = 100;
+    @onConnectedBodyLight render() { return `<s><!--[text @count@ ]--></s>`; }
+  }
+  @elementDefine(parent, { window: w })
+  class Parent extends w.HTMLElement {
+    @state count = 1;
+    @onConnectedBodyLight render() { return `<b><!--[text @count@ ]--></b><${child}></${child}>`; }
+  }
+  const el = await mount<any>(w, parent);
+  el.count = 2;
+  assert.strictEqual(el.querySelector('b').textContent, '2');
+  assert.strictEqual(el.querySelector('s').textContent, '100');
+  destroy();
+});
+
+test('applyNode: directives on the returned top-level nodes work, and hyphenated a:: names too', async () => {
+  const { w, destroy } = await createWindow();
+  const tag = uniqueTag('top-level');
+  @elementDefine(tag, { window: w })
+  class El extends w.HTMLElement {
+    @state n = 1;
+    clicked = 0;
+    hit() { this.clicked++; }
+    @onConnectedBodyLight render() { return `<ul></ul><p></p><div></div>`; }
+    @insertBeforeEnd('ul') add() { return `<li e::click="@hit@()" a::aria-label="'n' + @n@">x</li>`; }
+    @replaceChildren('p') text() { return `<!--[text @n@ ]-->`; }
+    @applyNode('div', { position: 'afterEnd' }) after() { const f = w.document.createDocumentFragment(); const s = w.document.createElement('s'); s.setAttribute('a::title', '@n@'); f.append(s); return f; }
+  }
+  const el = await mount<any>(w, tag);
+  el.add();
+  el.text();
+  el.after();
+  el.querySelector('li').click();
+  assert.strictEqual(el.clicked, 1);
+  assert.strictEqual(el.querySelector('li').getAttribute('aria-label'), 'n1');
+  assert.strictEqual(el.querySelector('s').getAttribute('title'), '1');
+  el.n = 2;
+  assert.strictEqual(el.querySelector('li').getAttribute('aria-label'), 'n2');
+  assert.strictEqual(el.querySelector('p').textContent, '2');
+  assert.strictEqual(el.querySelector('s').getAttribute('title'), '2');
   destroy();
 });

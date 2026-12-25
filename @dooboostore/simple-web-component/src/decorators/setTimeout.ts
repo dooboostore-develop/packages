@@ -103,7 +103,6 @@ export const findAllSetTimeoutMetadata = (target: any): SetTimeoutMetadata[] => 
 export class SetTimeoutLifeCycler implements ElementDefineLifeCycler {
   onConnected(helperHostSet: HelperHostSet): void {
     const inst = helperHostSet.$this;
-    inst.__swc_timeoutIds = []; // 재연결 대비 리셋
     for (const meta of findAllSetTimeoutMetadata(inst)) {
       if (meta.options.type !== 'onConnected') continue; // returnValue 타입은 수동 호출을 기다림
       const id = helperHostSet.$w.setTimeout(() => {

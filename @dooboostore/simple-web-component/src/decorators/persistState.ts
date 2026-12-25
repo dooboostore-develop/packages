@@ -191,10 +191,12 @@ function defineField(targetObj: any, propertyKey: string | symbol, key: string, 
           this[slot] = initVal;
           this[initialized] = true;
           void persistReadAsync(this, key, opts).then((stored) => {
+            if (this[slot] !== initVal) return;
             if (stored !== undefined) {
               this[slot] = Promise.resolve(stored);
             } else {
               void (initVal as Promise<any>).then((v) => {
+                if (this[slot] !== initVal) return;
                 this[slot] = v;
                 void persistWriteAsync(this, key, v, opts).catch((e) => console.warn('[SWC] persistState write failed:', e));
               });
@@ -208,6 +210,7 @@ function defineField(targetObj: any, propertyKey: string | symbol, key: string, 
         if (async) {
           // cannot await in a getter — read behind, update the slot when it lands.
           void persistReadAsync(this, key, opts).then((stored) => {
+            if (this[slot] !== initVal) return; // 읽는 사이 새로 대입됐다 — 그 값은 대입할 때 이미 저장했다
             if (stored !== undefined) this[slot] = stored;
             else void persistWriteAsync(this, key, this[slot], opts).catch((e) => console.warn('[SWC] persistState write failed:', e));
           }).catch(() => undefined);
@@ -221,7 +224,9 @@ function defineField(targetObj: any, propertyKey: string | symbol, key: string, 
       if (!this[initialized]) {
         this[initialized] = true;
         if (async) {
+          const before = this[slot];
           void persistReadAsync(this, key, opts).then((stored) => {
+            if (this[slot] !== before) return;
             if (stored !== undefined) this[slot] = stored;
             else if (this[slot] !== undefined) void persistWriteAsync(this, key, this[slot], opts).catch((e) => console.warn('[SWC] persistState write failed:', e));
           }).catch(() => undefined);
@@ -241,9 +246,11 @@ function defineField(targetObj: any, propertyKey: string | symbol, key: string, 
         if (firstCall) {
           // 필드 초기화의 첫 set — 생성자 할당(또는 초기값 없는 필드의 첫 접근)이라 저장된 값이 있으면 그게 이긴다.
           void persistReadAsync(this, key, opts).then((stored) => {
+            if (this[slot] !== nv) return; // 읽는 사이 새로 대입됐다 — 그 값은 대입할 때 이미 저장했다
             if (stored !== undefined) { this[slot] = isPromiseLike(nv) ? Promise.resolve(stored) : stored; return; }
             if (isPromiseLike(nv)) {
               void (nv as Promise<any>).then((v) => {
+                if (this[slot] !== nv) return;
                 this[slot] = v;
                 void persistWriteAsync(this, key, v, opts).catch((e) => console.warn('[SWC] persistState write failed:', e));
               });

@@ -110,9 +110,8 @@ const applyToDom = (currentThis: any, targetEl: HTMLElement, res: Node | string 
     t.innerHTML = String(v);
     return Array.from(t.content.childNodes);
   };
-  const nodes: Node[] = toNodes(res);
-
-  SwcUtils.projectProcessHtml(id, nodes, doc);
+  // DocumentFragment 는 넣고 나면 비므로 자식으로 풀어 둔다 (넣은 노드를 아래에서 다시 본다)
+  const nodes: Node[] = SwcUtils.projectProcessHtml(id, toNodes(res), doc).flatMap(it => it.nodeType === 11 ? Array.from(it.childNodes) : [it]);
 
   const isShadowRoot = targetEl instanceof win.ShadowRoot;
   // const nodes = normalizeNodes(res, doc);
@@ -137,7 +136,8 @@ const applyToDom = (currentThis: any, targetEl: HTMLElement, res: Node | string 
   findAllStateMetadata(currentThis).forEach(it => {
     stateContext[it.name] = currentThis[it.propertyKey]
   })
-  new ElementApply(targetEl, {id: id}).apply({target: 'noInitialized', context: stateContext, bind: currentThis});
+  // 방금 넣은 노드만 본다 — 대상 전체를 훑으면 큰 목록에 한 줄 추가할 때도 목록 크기만큼 걸린다
+  new ElementApply(currentThis, {id: id}).apply({nodes, target: 'noInitialized', context: stateContext, bind: currentThis});
   return nodes;
 };
 

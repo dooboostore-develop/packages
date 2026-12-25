@@ -79,7 +79,9 @@ export class ElementRouter extends Router {
   go(config: number | string | { path: RouteAction; state?: RouterMethodOptions; replace?: boolean; scrollToTop?: boolean }, changeStateConfig?: ChangeStateConfig): Promise<void> | void {
     if (typeof config === 'number') {
       const targetIndex = this._currentIndex + config;
-      if (this._history && targetIndex >= 0 && targetIndex < this._history.length) {
+      const target = this._history?.[targetIndex];
+      if (!target) return;
+      const move = () => {
         const behaviorSubject = (this as any).behaviorSubject;
         if (!changeStateConfig?.noEventAndPublish && behaviorSubject) {
           behaviorSubject.next({ ...this.getRouteData(), triggerPoint: 'start' });
@@ -91,8 +93,13 @@ export class ElementRouter extends Router {
         if (!changeStateConfig?.noEventAndPublish && behaviorSubject) {
           behaviorSubject.next({ ...this.getRouteData({ pathOrUrl: entry.url }), triggerPoint: 'end' });
         }
-      }
-      return;
+      };
+      if (!this.hasLeaveGuards) return move();
+      // 기다리는 동안 다른 이동이 있었으면(history 가 달라졌으면) 옮기지 않는다
+      const from = this._history[this._currentIndex];
+      return this.canLeave(this.getRouteData({ pathOrUrl: target.url }), this.value).then(ok => {
+        if (ok && this._history[this._currentIndex] === from && this._history[targetIndex] === target) move();
+      });
     }
     return super.go(config as any, changeStateConfig);
   }
@@ -173,8 +180,8 @@ export class ElementRouter extends Router {
   }
 
   replaceUpsertSearchParam(params: Record<string, string | string[]>, state: RouterMethodOptions | undefined): void {
-    const s = this.getSearchParamObject();
-    UrlUtils.upsertSearchParam(s as any, params);
-    this.replace({ searchParams: s as any }, state);
+    const s = this.getSearchParams();
+    UrlUtils.upsertSearchParam(s, params);
+    this.replace({ searchParams: s }, state);
   }
 }

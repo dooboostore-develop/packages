@@ -193,8 +193,9 @@ const handleGlobalSwcEvent = async (event: Event) => {
     if (script && !getElementConfig(node)) {
       const host: any = SwcUtils.findNearestSwcAncestorHost(node);
       if (host && host.isConnected && typeof host.__swc_executeAttributeEvent === 'function') {
-        await host.__swc_executeAttributeEvent(node, attrName, script, event);
+        // await 전에 표시한다 — 바깥 root 의 리스너는 이 await 가 끝나기 전에 불려서, 나중에 표시하면 shadow 깊이만큼 여러 번 실행된다
         (event as any).__swc_handled = true;
+        await host.__swc_executeAttributeEvent(node, attrName, script, event);
         break;
       }
     }

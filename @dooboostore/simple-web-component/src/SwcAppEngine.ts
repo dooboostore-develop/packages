@@ -52,6 +52,7 @@ export class SwcAppEngine {
       this._config = config;
 
       // Router Selection
+      this.router?.destroy(); // 다시 connect 되면 이전 라우터는 버린다
       if (this._config.routeType === 'path') {
         this.router = new PathRouter({ window: this._config.window, firstUrl: this._config.path, scrollRestoration: this._config.scrollRestoration });
       } else if (this._config.routeType === 'hash') {

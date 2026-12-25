@@ -201,9 +201,15 @@ export class MutationObserverLifeCycler implements ElementDefineLifeCycler {
 
       // non-delegate 메타별 observe 대상. MO 는 인스턴스당 1개를 모든 메타가 공유하므로(옵션도 합집합),
       // 메타는 자기 대상(subtree 면 그 하위)에서 온 레코드만 받는다.
-      const observedNodes = new Map<MutationObserverMetadata, Node[]>();
-      const owns = (meta: MutationObserverMetadata, m: MutationRecord): boolean =>
-        (observedNodes.get(meta) ?? []).some(o => o === m.target || (!!meta.options.subtree && o.contains(m.target)));
+      const observedNodes = new Map<MutationObserverMetadata, Set<Node>>();
+      /** 레코드가 속한 observe 대상들. 대상 목록을 훑지 않고 target 에서 위로 올라가며 찾는다 (대상이 많아도 레코드당 비용이 일정) */
+      const owners = (meta: MutationObserverMetadata, m: MutationRecord): Node[] => {
+        const nodes = observedNodes.get(meta);
+        const found: Node[] = [];
+        for (let n: Node | null = m.target; nodes && n; n = meta.options.subtree ? n.parentNode : null) if (nodes.has(n)) found.push(n);
+        return found;
+      };
+      const owns = (meta: MutationObserverMetadata, m: MutationRecord): boolean => owners(meta, m).length > 0;
 
       const callback = (mutations: MutationRecord[], obs: MutationObserver) => {
         // ── MutationObserver 메타 콜백 ──
@@ -250,8 +256,8 @@ export class MutationObserverLifeCycler implements ElementDefineLifeCycler {
           } else if (typeof selector === 'function') {
             // 레코드가 속한 observe 대상 요소 (subtree 면 하위 변경도 그 대상으로 묶는다)
             records = mutations.filter(m => typeMatches(m) && owns(meta, m));
-            matchedEls = (observedNodes.get(meta) ?? []).filter(o =>
-              records.some(m => o === m.target || (!!options.subtree && o.contains(m.target)))) as HTMLElement[];
+            const changed = new Set(records.flatMap(m => owners(meta, m)));
+            matchedEls = [...(observedNodes.get(meta) ?? [])].filter(o => changed.has(o)) as HTMLElement[];
           } else {
             matchedEls = mutations.filter(m => typeMatches(m))
               .map(m => m.target as HTMLElement)
@@ -295,7 +301,7 @@ export class MutationObserverLifeCycler implements ElementDefineLifeCycler {
         if (typeof selector === 'string') {
           const nodes: Node[] = selector === '$this' || selector === '' ? [root] : Array.from(root.querySelectorAll(selector));
           for (const n of nodes) observeTargets.push({ target: n as Element, options: mInit });
-          observedNodes.set(m, nodes);
+          observedNodes.set(m, new Set(nodes));
         } else if (typeof selector === 'function') {
           const res = (selector as any)(inst, helperHostSet);
           let targets: HTMLElement[] = [];
@@ -303,7 +309,7 @@ export class MutationObserverLifeCycler implements ElementDefineLifeCycler {
           else if (res instanceof currentWin.NodeList) targets = Array.from(res as NodeList).filter((e: any) => e instanceof currentWin.HTMLElement) as HTMLElement[];
           else if (Array.isArray(res)) targets = res.filter((e: any) => e instanceof currentWin.HTMLElement) as HTMLElement[];
           for (const el of targets) observeTargets.push({ target: el, options: mInit });
-          observedNodes.set(m, targets);
+          observedNodes.set(m, new Set(targets));
         }
       }
 

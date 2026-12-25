@@ -100,7 +100,6 @@ export const findAllSetIntervalMetadata = (target: any): SetIntervalMetadata[] =
 export class SetIntervalLifeCycler implements ElementDefineLifeCycler {
   onConnected(helperHostSet: HelperHostSet): void {
     const inst = helperHostSet.$this;
-    inst.__swc_intervalIds = []; // 재연결 대비 리셋
     for (const meta of findAllSetIntervalMetadata(inst)) {
       if (meta.options.type !== 'onConnected') continue; // returnValue 타입은 수동 호출을 기다림
       const id = helperHostSet.$w.setInterval(() => {

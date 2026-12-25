@@ -435,17 +435,20 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
         this._connected(instance, { noIncrements: true });
       });
 
-      // 라우터 변경 구독
-      if (!this._routerSubscription && this.router) {
-        this._routerSubscription = this.router.observable.subscribe(async (route: RouterEventType) => {
-          if (route.triggerPoint === 'end') {
-            await this._handleRouteChange(route);
-          }
-        });
-      }
+      this._subscribeRouter();
 
       // onSwcAppConnected 훅 (@inject 파라미터 있으면 DI 해결 — _invokeLifecycleMethod 경로)
       await this._invokeHook('onSwcAppConnected');
+    }
+
+    /** 지금 라우터의 변경을 구독한다. 이전 구독은 끊는다 — connect() 를 다시 부르면 라우터가 새것이다 */
+    _subscribeRouter() {
+      this._routerSubscription?.unsubscribe();
+      this._routerSubscription = this.router?.observable.subscribe(async (route: RouterEventType) => {
+        if (route.triggerPoint === 'end') {
+          await this._handleRouteChange(route);
+        }
+      });
     }
 
     connectedCallback() {
@@ -476,6 +479,9 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
         } catch (e) {
           console.error('[SWC-MIXIN] Script execution failed:', e);
         }
+      } else if (this.router && !this._routerSubscription) {
+        // connect() 를 직접 부른 앱이 떨어졌다 다시 붙었다 — 라우터는 그대로니 끊었던 구독만 다시 건다
+        this._subscribeRouter();
       }
 
       this._connected(this);
@@ -493,6 +499,8 @@ export function SwcAppMixin<T extends { new (...args: any[]): HTMLElement }>(Bas
       this._routerSubscription = undefined;
       this._lastRouterEvent = undefined;
       this.__swc_engine.disconnect();
+      // 속성 설정이 있는 앱은 다시 붙을 때 새 라우터를 만든다. 직접 connect() 한 앱은 같은 라우터를 계속 쓰므로 두어 둔다.
+      if (this.hasAttribute('swc-get-application-config')) this.router?.destroy();
       this.__swc_engine?.config?.onDisconnected?.(this);
       this._disconnected(this);
       void this._invokeHook('onDisconnected').catch(e => console.error('[SWC-MIXIN] onDisconnected error:', e));

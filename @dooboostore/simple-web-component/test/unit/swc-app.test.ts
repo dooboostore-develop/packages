@@ -2,8 +2,8 @@ import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { Sim, inject } from '@dooboostore/simple-boot';
-import { createWindow, sleep, uniqueTag } from './dom.ts';
-import { elementDefine, innerHtml, onConnectedBodyShadow, onConnectedBefore, defineSwcAppAll, publishSwcAppMessage, SwcAppMixin } from '../../src/index.ts';
+import { bootApp, createWindow, sleep, uniqueTag } from './dom.ts';
+import { elementDefine, innerHtml, onConnectedBodyShadow, onConnectedBefore, defineSwcAppAll, publishSwcAppMessage, subscribeSwcAppRouteChange, SwcAppMixin } from '../../src/index.ts';
 
 test('defineSwcAppAll registers every SwcApp variant', async () => {
   const { w, destroy } = await createWindow();
@@ -171,5 +171,67 @@ test('whenRendered: waits for async renders, also ones started by the content th
   await app.whenRendered();
   assert.ok(!el.querySelector('.loading'));
   assert.ok(el.querySelector('.late'), 'content of the late element is in');
+  destroy();
+});
+
+// ─── 앱을 뗐다 붙이기: 라우터의 window 리스너가 쌓이지 않고 라우팅은 계속 된다 ───
+
+/** w 에 지금 걸려 있는 popstate / pagehide 리스너 수를 센다 */
+const countRouterListeners = (w: any) => {
+  const live = new Set<any>();
+  const { addEventListener, removeEventListener } = w;
+  w.addEventListener = function (type: string, fn: any, ...rest: any[]) { if (type === 'popstate' || type === 'pagehide') live.add(fn); return addEventListener.call(w, type, fn, ...rest); };
+  w.removeEventListener = function (type: string, fn: any, ...rest: any[]) { live.delete(fn); return removeEventListener.call(w, type, fn, ...rest); };
+  return () => live.size;
+};
+
+test('re-attached app: routers do not pile up on window, and route changes still arrive (attribute config)', async () => {
+  const { w, destroy } = await createWindow();
+  await defineSwcAppAll(w);
+  const listeners = countRouterListeners(w);
+  const tag = uniqueTag('re-attr');
+  const seen: string[] = [];
+  @elementDefine(tag, { window: w })
+  class Page extends w.HTMLElement {
+    @subscribeSwcAppRouteChange('/r{n}') on(route: any) { seen.push(route.path); }
+  }
+  w.appConfig = () => ({ path: '/r0', routeType: 'path', window: w, container: Symbol('re-attr'), scrollRestoration: true });
+  w.document.body.innerHTML = `<div is="swc-app-div" swc-get-application-config="$w.appConfig()"><${tag}></${tag}></div>`;
+  const app = w.document.body.firstElementChild;
+  await sleep(100);
+  assert.strictEqual(listeners(), 2);
+  for (let i = 0; i < 3; i++) { app.remove(); assert.strictEqual(listeners(), 0); w.document.body.append(app); await sleep(60); }
+  assert.strictEqual(listeners(), 2);
+  seen.length = 0;
+  await app.router.go('/r1');
+  await sleep(30);
+  assert.deepStrictEqual(seen, ['/r1']);
+  destroy();
+});
+
+test('re-attached app: route changes still arrive after connect() was called by hand, also when it is called again', async () => {
+  const { w, destroy } = await createWindow('<!DOCTYPE html><html><body><div id="app" is="swc-app-div"></div></body></html>');
+  const listeners = countRouterListeners(w);
+  const tag = uniqueTag('re-hand');
+  const seen: string[] = [];
+  const app = await bootApp(w, [(w2: any) => {
+    @elementDefine(tag, { window: w2 })
+    class Page extends w2.HTMLElement {
+      @subscribeSwcAppRouteChange('/r{n}') on(route: any) { seen.push(route.path); }
+    }
+  }]);
+  app.append(w.document.createElement(tag));
+  await sleep(50);
+  app.remove();
+  w.document.body.append(app);
+  await sleep(50);
+  await app.router.go('/r1');
+  await sleep(30);
+  assert.deepStrictEqual(seen, ['/r1']);
+  await app.connect({ path: '/', routeType: 'path', container: Symbol('again'), window: w });
+  assert.strictEqual(listeners(), 1);
+  await app.router.go('/r2');
+  await sleep(30);
+  assert.deepStrictEqual(seen, ['/r1', '/r2']);
   destroy();
 });

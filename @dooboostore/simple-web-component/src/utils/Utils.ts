@@ -345,80 +345,41 @@ export namespace SwcUtils {
       return t;
     } else if (htmlOrNode) {
 
-      // 아래 node일떄도 처리하도록 만듬 아직테스트는 안해봄 테스트후 주석지울것.
       const nodes = Array.isArray(htmlOrNode) ? htmlOrNode : [htmlOrNode];
       const window = document.defaultView!;
-      nodes.forEach(node => {
+      // 주석 지시문은 시작/끝 주석 한 쌍이 된다. 최상위 노드가 주석이면 끝 주석도 결과에 넣어야 같이 옮겨진다.
+      return nodes.flatMap(root => {
         // TextNode 합치기
-        node.normalize();
-        const nodes = document.createTreeWalker(node, window.NodeFilter.SHOW_ELEMENT | window.NodeFilter.SHOW_COMMENT)
-
-        const getSlotData = (s: string) => {
-          return s.match(/^\[\[([\s\S]+)\]\]$/)?.[1]?.trim();
-        }
-        const getHtmlData = (s: string) => {
-          return s.match(/^\[html([\s\S]+)\]$/)?.[1]?.trim();
-          // return s.startsWith('[html') && s.endsWith(']');
-        }
-        const getTextData = (s: string) => {
-          return s.match(/^\[text([\s\S]+)\]$/)?.[1]?.trim();
-          // return s.startsWith('[text') && s.endsWith(']');
-        }
-        while (nodes.nextNode()) {
-          const currentNode = nodes.currentNode;
-          if (currentNode.nodeType === window.Node.COMMENT_NODE) {
-            const targetNode = currentNode as Comment;
-            const v = targetNode.data.trim();
-            const slotData = getSlotData(v);
-            const htmlData = getHtmlData(v);
-            const textData = getTextData(v);
-            if (v && slotData) {
-              const res = NodeSlot.slotIds(id, slotData)
-              targetNode.data = res.start;
-              const end = document.createComment(res.end)
-              targetNode.parentNode?.insertBefore(end, targetNode.nextSibling);
-              // document.createTe
-
-            } else if (v && htmlData) {
-              const s = ElementApply.htmlDataSet(id, htmlData);
-              targetNode.data = s.start;
-              const end = document.createComment(s.end)
-              targetNode.parentNode?.insertBefore(end, targetNode.nextSibling);
-            } else if (v && textData) {
-              const s = ElementApply.textDataSet(id, textData);
-              const end = document.createComment(s.end)
-              targetNode.data = s.start;
-              targetNode.parentNode?.insertBefore(end, targetNode.nextSibling);
-            }
-
-          } else if (currentNode.nodeType === window.Node.ELEMENT_NODE) {
-            const targetNode = currentNode as Element;
-            targetNode.getAttributeNames().forEach(it => {
-              const e = it.match(/e::(\w+)$/);
-              const eventName = e?.[1];
-              const p = it.match(/p::(\w+)$/);
-              const propertyName = p?.[1];
-              const a = it.match(/a::(\w+)$/);
-              const attributeName = a?.[1];
-
-              const value = targetNode.getAttribute(it) ?? '';
-              if (eventName) {
-                targetNode.setAttribute(ElementApply.eventName(id, eventName), value);
-                targetNode.removeAttribute(it);
-              } else if (propertyName) {
-                targetNode.setAttribute(ElementApply.propertyName(id, propertyName), value);
-                targetNode.removeAttribute(it);
-              } else if (attributeName) {
-                targetNode.setAttribute(ElementApply.attributeName(id, attributeName), value);
-                targetNode.removeAttribute(it);
-              }
-            })
+        root.normalize();
+        if (root.nodeType === window.Node.TEXT_NODE) return [root];
+        const walker = document.createTreeWalker(root, window.NodeFilter.SHOW_ELEMENT | window.NodeFilter.SHOW_COMMENT);
+        const result: Node[] = [root];
+        // walker 는 root 를 건너뛰므로 root 부터 직접 본다
+        for (let node: Node | null = root; node; node = walker.nextNode()) {
+          if (node.nodeType === window.Node.COMMENT_NODE) {
+            const comment = node as Comment;
+            const [, slot, type, script] = comment.data.trim().match(/^\[(?:\[([\s\S]+)\]|(html|text)([\s\S]+))\]$/) ?? [];
+            const marker = slot?.trim() ? NodeSlot.slotIds(id, slot.trim())
+              : !script?.trim() ? undefined
+              : type === 'html' ? ElementApply.htmlDataSet(id, script.trim()) : ElementApply.textDataSet(id, script.trim());
+            if (!marker) continue;
+            comment.data = marker.start;
+            const end = document.createComment(marker.end);
+            comment.parentNode?.insertBefore(end, comment.nextSibling);
+            if (node === root) result.push(end);
+          } else if (node.nodeType === window.Node.ELEMENT_NODE) {
+            const element = node as Element;
+            element.getAttributeNames().forEach(it => {
+              const [, kind, name] = it.match(/^([eap])::([\w-]+)$/) ?? [];
+              if (!name) return;
+              const marker = kind === 'e' ? ElementApply.eventName(id, name) : kind === 'p' ? ElementApply.propertyName(id, name) : ElementApply.attributeName(id, name);
+              element.setAttribute(marker, element.getAttribute(it) ?? '');
+              element.removeAttribute(it);
+            });
           }
         }
-
-      })
-
-      return nodes;
+        return result;
+      });
     }
     return [];
     // }
