@@ -163,7 +163,7 @@ Same decorators (`@Sim`, `@Inject`), same container, same mental model — the o
 | **`@dooboostore/dom-render`** | A reactive, Proxy-based view template engine for DOM manipulation without VDOM. |
 | **`@dooboostore/simple-boot-front`** | SPA framework integrating `simple-boot` and `dom-render` (Angular-style development). |
 | **`@dooboostore/simple-web-component`** | A lightweight, no-Virtual-DOM front-end framework built directly on native Web Components — reuses `simple-boot`'s DI container with its own decorator + lifecycle-plugin rendering model. |
-| **`@dooboostore/simple-web-component-library`** | A UI component library built on `simple-web-component` — chart components (cartesian/stock/radar/bubble/3D) and a range slider. |
+| **`@dooboostore/simple-web-component-library`** | A UI component library built on `simple-web-component` — chart components (cartesian/stock/radar/bubble/3D), a range slider, a time line and a pick list. |
 | **`@dooboostore/simple-boot-http-server`** | A high-performance Node.js HTTP web server framework with declarative routing and a WebSocket RPC layer. |
 | **`@dooboostore/simple-boot-http-server-ssr`** | Seamless SSR (Server-Side Rendering) extension tying the front-end and HTTP server frameworks together. |
 

@@ -22,7 +22,8 @@
     "build": "node build.mjs all",
     "watch": "node build.mjs all --watch",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "test": "webpack --config webpack.test.config.cjs && node --test dist-test/indicators.test.cjs",
+    "test": "webpack --config webpack.test.config.cjs && node --test dist-test/indicators.test.cjs dist-test/time-line.test.cjs",
+    "example": "esbuild examples/index.ts --bundle --format=esm --outdir=examples/dist --servedir=examples --serve=127.0.0.1:8000",
     "prepublishOnly": "pnpm run build",
     "publish:npm": "pnpm run build && pnpm publish --no-git-checks"
   },
@@ -50,7 +51,8 @@
   "files": [
     "dist",
     "src",
-    "README.md"
+    "README.md",
+    "README_KO.md"
   ],
   "publishConfig": {
     "access": "public"

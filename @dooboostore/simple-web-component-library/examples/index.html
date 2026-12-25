@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>time-line · pick-list</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { margin: 0 auto; max-width: 960px; padding: 24px 16px; color: #1e293b; font: 14px/1.4 system-ui, sans-serif; }
+    h1 { font-size: 18px; }
+    .plan { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .bar { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+    output { flex: 1; font-variant-numeric: tabular-nums; }
+    @media (max-width: 640px) { .plan { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+  <script type="module" src="dist/index.js"></script>
+</head>
+<body>
+  <h1>A week of plans</h1>
+  <div class="plan">
+    <pick-list value="mon">
+      <pick-item id="mon" label="Monday" note="3 plans"></pick-item>
+      <pick-item id="tue" label="Tuesday" note="1 plan"></pick-item>
+    </pick-list>
+    <time-line id="day" min="0" max="1440" step="15" value="540">
+      <time-track id="work" label="Work" note="office" height="44"></time-track>
+      <time-track id="home" label="Home" height="44"></time-track>
+    </time-line>
+  </div>
+  <div class="bar"><output></output><button id="undo">Undo</button><button id="closer">Closer</button><button id="wider">Wider</button></div>
+
+  <h1>A sound, drawn by renderSpan</h1>
+  <time-line id="sound" min="0" max="12" step="0.1" value="3">
+    <time-track id="wave" label="Sound" note="12 s" height="64"></time-track>
+    <time-span id="all" track="wave" start="0" end="12" fixed></time-span>
+  </time-line>
+</body>
+</html>

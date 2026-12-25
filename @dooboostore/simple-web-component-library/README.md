@@ -1,3 +1,5 @@
+English · [한국어](README_KO.md) (`<time-line>`, `<pick-list>`)
+
 # @dooboostore/simple-web-component-library
 
 [![NPM version](https://img.shields.io/npm/v/@dooboostore/simple-web-component-library.svg?color=cb3837&style=flat-square)](https://www.npmjs.com/package/@dooboostore/simple-web-component-library)
@@ -12,11 +14,11 @@ Components watch their own children with `@mutationObserverLight` and re-collect
 
 ## Public API
 
-`@dooboostore/simple-web-component-library` root currently exposes `componentFactories: ComponentFactory[]` — six factory functions (`(w: Window) => CustomElementCtor`), one per component below. Each factory registers its tag on `w.customElements` the first time it's called (idempotent — returns the existing constructor on subsequent calls) and is meant to be handed to SWC's app bootstrap (`onStartedLazyDefineComponent: [...componentFactories]`) alongside your own page/component factories (see `simple-web-component/examples/stock`).
+`@dooboostore/simple-web-component-library` root currently exposes `componentFactories: ComponentFactory[]` — eight factory functions (`(w: Window) => CustomElementCtor`), one per component below. Each factory registers its tag on `w.customElements` the first time it's called (idempotent — returns the existing constructor on subsequent calls) and is meant to be handed to SWC's app bootstrap (`onStartedLazyDefineComponent: [...componentFactories]`) alongside your own page/component factories (see `simple-web-component/examples/stock`).
 
 ```typescript
 import { componentFactories } from '@dooboostore/simple-web-component-library';
-// componentFactories: [StockChart, RadarChart, BubbleChart, RangeSlider, CartesianChart, CartesianChart3D]
+// componentFactories: [StockChart, RadarChart, BubbleChart, RangeSlider, CartesianChart, CartesianChart3D, TimeLine, PickList]
 ```
 
 The package `exports` map only exposes the root (`.`), which exports `componentFactories` and the `ComponentFactory` type. Per-component types (`CartesianChartData`, `StockChartPoint`, `CandleInfo`, `BubbleChartPoint`, `RangeThumbValues`, ...) live in each component's source file (`src/*.ts`) and are not re-exported from the root.
@@ -226,6 +228,81 @@ Emits `input` (while dragging) and `change` (on release/commit) `CustomEvent`s; 
   <thumb name="p2" value="6" min="p1" max="10" color="#3b82f6"></thumb>
 </range-slider>
 ```
+
+### `<time-line>` (TimeLine)
+
+Rows over a number range with spans on them and one movable head. What the numbers and the states mean is up to you: minutes of a day, seconds of a sound, positions on a tape.
+
+The data stays yours. Pulling an edge of the selected span asks `canChange`, then says `span-change`; the span itself moves only when you set the new values, so undo is yours too. Setting an attribute or a property never dispatches an event.
+
+Host attributes: `min`, `max` (default `0`, `100`), `value` (the head), `step` (arrow keys, default `1`).
+
+Child elements:
+
+| Tag | Attributes | Draws |
+|---|---|---|
+| `<time-track>` | `id`, `label`, `note` (small second line), `height` (px, default `32`) | One row |
+| `<time-span>` | `id`, `track`, `start`, `end`, `label`, `state` (a key of `states`), `fixed` (only drawn, cannot be selected or changed) | A piece of a row |
+
+Properties (for more data than you want to write as tags, and for functions):
+
+| Property | Type | |
+|---|---|---|
+| `tracks`, `spans` | `TimeLineTrack[]`, `TimeLineSpan[]` | Same fields as the tags. Set a new array to redraw |
+| `states` | `{ [key]: { label?, color } }` | Color and label of each state |
+| `selected` | `string \| null` | Id of the selected span |
+| `formatTick` | `(value, step?) => string` | Text of the ruler |
+| `tickSteps` | `number[]` | Allowed distances between ticks, small to large (default 1, 2, 5 × 10ⁿ) |
+| `renderSpan` | `(ctx, span, rect) => boolean \| void` | Draw a span yourself; `false` = the plain look |
+| `canChange` | `({ id, start, end, previous }) => boolean` | `false` = the span stays as it is |
+
+Public methods: `zoom(factor)` (closer when > 1, around the head), `redraw()` (after something `renderSpan` uses has changed).
+
+| Event | `detail` | When |
+|---|---|---|
+| `input` / `change` | `{ value }` | While / after the head is moved by hand |
+| `span-select` | `{ id }` | A span was clicked |
+| `span-change` | `{ id, start, end, previous }` | An edge was let go somewhere else |
+
+Drag moves the head, wheel moves along, `Ctrl` + wheel or a pinch zooms, `←` `→` `Home` `End` move the head. Moving the head does not redraw the rows, so `value` can be set on every frame.
+
+CSS variables: `--time-line-text`, `--time-line-muted`, `--time-line-grid`, `--time-line-head`, `--time-line-focus`, `--time-line-label-width` (default `120px`).
+
+```html
+<time-line min="0" max="1440" step="15" value="540">
+  <time-track id="work" label="Work"></time-track>
+  <time-track id="home" label="Home"></time-track>
+  <time-span id="meeting" track="work" start="600" end="660" label="Meeting" state="busy"></time-span>
+  <time-span id="night" track="home" start="0" end="420" label="Sleep" fixed></time-span>
+</time-line>
+```
+
+```typescript
+line.states = { busy: { label: 'busy', color: '#fca5a5' } };
+line.formatTick = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+line.addEventListener('span-change', (e) => { line.spans = line.spans.map((s) => (s.id === e.detail.id ? { ...s, start: e.detail.start, end: e.detail.end } : s)); });
+```
+
+### `<pick-list>` (PickList)
+
+Rows of a label and a small note, one of them current. Host attribute: `value` (id of the current row, read once on connect).
+
+| Child tag | Attributes |
+|---|---|
+| `<pick-item>` | `id`, `label`, `note` |
+
+Properties: `items` (`{ id, label, note? }[]`, set a new array to redraw) and `value`. Clicking a row dispatches `pick` with `detail: { id }`; the current row changes when you set `value`. CSS variables: `--pick-list-hover`, `--pick-list-current`, `--pick-list-muted`, `--pick-list-focus`.
+
+```html
+<pick-list value="mon">
+  <pick-item id="mon" label="Monday" note="3 plans"></pick-item>
+  <pick-item id="tue" label="Tuesday" note="free"></pick-item>
+</pick-list>
+```
+
+Labels and notes of both components are only ever shown as text, so they may come from anywhere.
+
+A page with both: `examples/` (`pnpm run build`, then `pnpm run example`).
 
 ---
 

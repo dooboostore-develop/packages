@@ -6,6 +6,7 @@ module.exports = {
   target: 'node',
   entry: {
     'indicators.test': './test/indicators.test.ts',
+    'time-line.test': './test/time-line.test.ts',
   },
   output: {
     filename: '[name].cjs',
