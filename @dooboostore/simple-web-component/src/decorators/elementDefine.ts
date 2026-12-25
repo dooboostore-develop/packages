@@ -35,13 +35,12 @@ export interface ElementConfig {
   extends?: string;
   observedAttributes?: string[];
   customElementRegistry?: any;
-  window?: Window;
+  window: Window;
   useShadow?: boolean | 'open' | 'closed';
 }
 
-export interface ElementMetadata extends Omit<ElementConfig, 'window'> {
+export interface ElementMetadata extends ElementConfig {
   name: string;
-  window: Window;
 }
 
 export const getElementConfig = (target: any): ElementMetadata | undefined => {
@@ -386,13 +385,13 @@ const SWC_ORIGINAL_CALLBACK = Symbol.for('simple-web-component:original-callback
 const userCallback = (fn: any) => (typeof fn === 'function' && SWC_ORIGINAL_CALLBACK in fn ? fn[SWC_ORIGINAL_CALLBACK] : fn);
 
 export const elementDefine =
-  (name: string, config: Partial<ElementConfig> = {}): ClassDecorator =>
+  (name: string, config: ElementConfig): ClassDecorator =>
     (constructor: any) => {
-      const targetWindow = config.window ?? globalThis.window;
-      if (!targetWindow) {
-        throw new Error('window is required');
+      // 타입을 안 거치는 JS 호출도 막는다
+      if (!config?.window) {
+        throw new Error(`@elementDefine('${name}'): window is required — pass { window: w }`);
       }
-      const { win, doc, builtInTagMap: BUILT_IN_TAG_MAP, domHelpers: SWC_DOM_HELPERS } = buildEnv(targetWindow);
+      const { win, doc, builtInTagMap: BUILT_IN_TAG_MAP, domHelpers: SWC_DOM_HELPERS } = buildEnv(config.window);
       const metadata: ElementMetadata = { ...config, name, window: win };
       // 필드 @fetch 에 다른 데코레이터가 같이 붙었으면 정의 시점에 바로 알린다
       assertFetchFields(constructor);

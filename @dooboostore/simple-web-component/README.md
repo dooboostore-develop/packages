@@ -24,9 +24,9 @@ class MyComponent extends w.HTMLElement {
 }
 ```
 
-**`@elementDefine(name, options?)` options:** `window`, `extends` (customized built-in, e.g. `'body'`), `useShadow` (`true | 'open' | 'closed'`), `observedAttributes`, `customElementRegistry`.
+**`@elementDefine(name, options)` options:** `window` (required), `extends` (customized built-in, e.g. `'body'`), `useShadow` (`true | 'open' | 'closed'`), `observedAttributes`, `customElementRegistry`.
 
-**Always pass `window`.** Define each component inside a factory `(w: Window) => …` (see [Factory Pattern](#factory-pattern---component-registration)), pass that `w` as `{ window: w }` and extend `w.HTMLElement`. The same component then works in any window: the page's, an iframe's, or a server-side DOM window. In the examples below, `w` is that argument.
+**`window` is required** — leaving it out is a type error, and throws at definition time. Define each component inside a factory `(w: Window) => …` (see [Factory Pattern](#factory-pattern---component-registration)), pass that `w` as `{ window: w }` and extend `w.HTMLElement`. The same component then works in any window: the page's, an iframe's, or a server-side DOM window. In the examples below, `w` is that argument.
 TypeScript's `Window` type has no `HTMLElement`; add it once: `declare global { interface Window { HTMLElement: typeof HTMLElement } }`.
 
 **Inheritance:** decorators on a base class apply to its subclasses — lifecycle hooks, events, observers, timers, message/route subscriptions, `@changedAttribute`, `@query` …

@@ -2,25 +2,16 @@ import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { createWindow, sleep, uniqueTag } from './dom.ts';
-import { elementDefine, onConnectedBodyLight, onConnectedBodyShadow, eventClick, innerHtml, innerText, defineSwcAppAll } from '../../src/index.ts';
+import { elementDefine, onConnectedBodyShadow, eventClick, innerHtml, defineSwcAppAll } from '../../src/index.ts';
 
-// README 의 첫 예제들은 window 를 안 적는다 — 그때는 지금 창에 등록한다.
-// 맨 앞에 둔다: createWindow 가 전역 HTMLElement 를 iframe 것으로 바꾼다
-test('@elementDefine(name) without window defines the element in the current window', async () => {
+// window 는 필수 — 빠지면 현재 창으로 짐작하지 않고 정의 시점에 바로 알린다
+test('@elementDefine without window throws', async () => {
   const tag = uniqueTag('no-window');
-  @elementDefine(tag)
-  class Counter extends HTMLElement {
-    count = 0;
-    @eventClick('button') increment() { this.count++; this.showCount(); }
-    @innerText('.count') showCount() { return String(this.count); }
-    @onConnectedBodyLight render() { return `<span class="count">${this.count}</span><button>Increment</button>`; }
-  }
-  const el = document.createElement(tag);
-  document.body.append(el);
-  await sleep(20);
-  el.querySelector('button').click();
-  assert.strictEqual(el.querySelector('.count').textContent, '1');
-  el.remove();
+  // @ts-expect-error window 를 안 넘기면 타입에서도 막힌다
+  assert.throws(() => elementDefine(tag)(class extends HTMLElement {}), /window is required/);
+  // @ts-expect-error
+  assert.throws(() => elementDefine(tag, { useShadow: true })(class extends HTMLElement {}), /window is required/);
+  assert.strictEqual(customElements.get(tag), undefined);
 });
 
 // 쇼케이스 사이트 /start 페이지의 퀵스타트 코드와 같은 것 — 문서가 거짓이 되지 않게 실제로 돌린다.
