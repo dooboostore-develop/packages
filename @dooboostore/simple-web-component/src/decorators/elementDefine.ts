@@ -388,12 +388,12 @@ const userCallback = (fn: any) => (typeof fn === 'function' && SWC_ORIGINAL_CALL
 export const elementDefine =
   (name: string, config: Partial<ElementConfig> = {}): ClassDecorator =>
     (constructor: any) => {
-      const { win, doc, builtInTagMap: BUILT_IN_TAG_MAP, domHelpers: SWC_DOM_HELPERS } = buildEnv(config.window);
-      const metadata: ElementMetadata = { ...config, name, window: win };
-
-      if (!metadata.window) {
+      const targetWindow = config.window ?? globalThis.window;
+      if (!targetWindow) {
         throw new Error('window is required');
       }
+      const { win, doc, builtInTagMap: BUILT_IN_TAG_MAP, domHelpers: SWC_DOM_HELPERS } = buildEnv(targetWindow);
+      const metadata: ElementMetadata = { ...config, name, window: win };
       // 필드 @fetch 에 다른 데코레이터가 같이 붙었으면 정의 시점에 바로 알린다
       assertFetchFields(constructor);
 

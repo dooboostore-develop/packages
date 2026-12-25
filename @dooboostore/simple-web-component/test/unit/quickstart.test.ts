@@ -1,8 +1,27 @@
 import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { createWindow, sleep } from './dom.ts';
-import { elementDefine, onConnectedBodyShadow, eventClick, innerHtml, defineSwcAppAll } from '../../src/index.ts';
+import { createWindow, sleep, uniqueTag } from './dom.ts';
+import { elementDefine, onConnectedBodyLight, onConnectedBodyShadow, eventClick, innerHtml, innerText, defineSwcAppAll } from '../../src/index.ts';
+
+// README 의 첫 예제들은 window 를 안 적는다 — 그때는 지금 창에 등록한다.
+// 맨 앞에 둔다: createWindow 가 전역 HTMLElement 를 iframe 것으로 바꾼다
+test('@elementDefine(name) without window defines the element in the current window', async () => {
+  const tag = uniqueTag('no-window');
+  @elementDefine(tag)
+  class Counter extends HTMLElement {
+    count = 0;
+    @eventClick('button') increment() { this.count++; this.showCount(); }
+    @innerText('.count') showCount() { return String(this.count); }
+    @onConnectedBodyLight render() { return `<span class="count">${this.count}</span><button>Increment</button>`; }
+  }
+  const el = document.createElement(tag);
+  document.body.append(el);
+  await sleep(20);
+  el.querySelector('button').click();
+  assert.strictEqual(el.querySelector('.count').textContent, '1');
+  el.remove();
+});
 
 // 쇼케이스 사이트 /start 페이지의 퀵스타트 코드와 같은 것 — 문서가 거짓이 되지 않게 실제로 돌린다.
 // (사이트 쪽: src/pages/start/index.ts. 한쪽을 바꾸면 다른 쪽도 맞출 것)
